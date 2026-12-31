@@ -1,0 +1,24 @@
+[
+  {
+    "url": "https://www.youtube.com/watch?v=ZK-rNEhJIDs",
+    "name": "Product Demo Video | SaaS Explainer Video | Infinity",
+    "channel": "What a Story - The Video Partner for SaaS & AI",
+    "story": "YouTube",
+    "duration": 19.1,
+    "learned": 19.1,
+    "aspect": "1280x720",
+    "scenes": 8,
+    "pace": 2.0
+  },
+  {
+    "url": "https://www.youtube.com/watch?v=ISYIEmQxs2M",
+    "name": "Introducing Apple Creator Studio",
+    "channel": "Apple",
+    "story": "YouTube",
+    "duration": 35.1,
+    "learned": 35.1,
+    "aspect": "1280x720",
+    "scenes": 20,
+    "pace": 1.4
+  }
+]

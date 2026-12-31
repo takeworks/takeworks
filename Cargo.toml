@@ -1,0 +1,90 @@
+[workspace]
+resolver = "3"
+members = ["apps/desktop", "crates/*"]
+exclude = ["vendor"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+license = "AGPL-3.0-only"
+publish = false
+
+[workspace.dependencies]
+dunce = "1"
+fancy-regex = "0.22"
+fast_image_resize = { version = "6", default-features = false, features = ["std", "only_u8x4"] }
+futures-util = { version = "0.3", default-features = false }
+html-escape = "0.3"
+exif = { package = "kamadak-exif", version = "0.6" }
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+realfft = "3"
+regex = "1"
+reqwest = { version = "0.13", default-features = false, features = ["stream"] }
+rustybuzz = "0.20"
+same-file = "1"
+scraper = { version = "0.29", default-features = false }
+serde = { version = "1", features = ["derive"] }
+# the order of keys is kept, because prompts and hashed keys depend on it
+serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
+sea-g2p-rs = { path = "vendor/sea-g2p" }
+sha2 = "0.10"
+takeworks-agent = { path = "crates/takeworks-agent" }
+takeworks-beat = { path = "crates/takeworks-beat" }
+takeworks-library = { path = "crates/takeworks-library" }
+takeworks-page = { path = "crates/takeworks-page" }
+takeworks-prompts = { path = "crates/takeworks-prompts" }
+takeworks-settings = { path = "crates/takeworks-settings" }
+takeworks-narration = { path = "crates/takeworks-narration" }
+takeworks-media = { path = "crates/takeworks-media" }
+takeworks-pipeline = { path = "crates/takeworks-pipeline" }
+takeworks-programs = { path = "crates/takeworks-programs" }
+takeworks-sound = { path = "crates/takeworks-sound" }
+takeworks-sources = { path = "crates/takeworks-sources" }
+takeworks-clips = { path = "crates/takeworks-clips" }
+takeworks-cutout = { path = "crates/takeworks-cutout" }
+takeworks-faces = { path = "crates/takeworks-faces" }
+takeworks-cut = { path = "crates/takeworks-cut" }
+takeworks-speech = { path = "crates/takeworks-speech" }
+takeworks-text = { path = "crates/takeworks-text" }
+takeworks-timeline = { path = "crates/takeworks-timeline" }
+takeworks-video = { path = "crates/takeworks-video" }
+tempfile = "3"
+thiserror = "2"
+tiny-skia = { version = "0.12", default-features = false, features = ["std", "simd"] }
+# the version on crates.io is GPL; this commit is Apache-2.0
+tinyasr = { git = "https://github.com/dkaraush/tinyasr", rev = "c2e03f26442ab2e4b9e14c3919a85eede2f86d84" }
+tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
+unicode-normalization = "0.1"
+uuid = { version = "1", features = ["v4"] }
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+# sound and pictures are a lot of arithmetic, which is ten times slower without this
+[profile.dev.package]
+fast_image_resize.opt-level = 3
+image.opt-level = 3
+sea-g2p-rs.opt-level = 2
+rustfft.opt-level = 3
+takeworks-clips.opt-level = 2
+takeworks-cutout.opt-level = 2
+takeworks-voice.opt-level = 2
+takeworks-sound.opt-level = 2
+takeworks-text.opt-level = 2
+rustybuzz.opt-level = 3
+ttf-parser.opt-level = 3
+tiny-skia.opt-level = 3
+tract-core.opt-level = 3
+tract-linalg.opt-level = 3
+tiny-skia-path.opt-level = 3
+tinyasr.opt-level = 3
+
+[profile.release]
+strip = true
+lto = "thin"

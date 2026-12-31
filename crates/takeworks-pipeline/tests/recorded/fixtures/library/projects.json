@@ -1,0 +1,34 @@
+[
+ {
+  "id": "kitchen",
+  "created": 1,
+  "name": "Slow Kitchen",
+  "template": "clay",
+  "music": "gone",
+  "eleven_voice": "voice-a",
+  "english_voice": "",
+  "voice_names": {},
+  "who": "",
+  "rules": [
+   {
+    "id": "k1",
+    "t": "Say hello first"
+   }
+  ],
+  "off": [
+   "r3"
+  ]
+ },
+ {
+  "id": "old-one",
+  "created": 2,
+  "name": "Old one",
+  "template": "film",
+  "music": "",
+  "eleven_voice": "",
+  "english_voice": "voice-b",
+  "voice_names": {},
+  "channel": "Old Name",
+  "reverb": -18
+ }
+]

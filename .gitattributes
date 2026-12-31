@@ -1,0 +1,2 @@
+# Same line endings everywhere: the tests compare files byte for byte, and Windows would change them
+* text=auto eol=lf

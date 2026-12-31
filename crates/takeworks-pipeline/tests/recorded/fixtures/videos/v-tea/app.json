@@ -1,0 +1,77 @@
+{
+ "id": "v-tea",
+ "name": "Tea leaves",
+ "idea": "How tea was found",
+ "created": 10.0,
+ "messages": [
+  {
+   "me": 1,
+   "text": "make the cup  bigger",
+   "notes": [
+    {
+     "a": 3.2,
+     "text": "here"
+    },
+    {
+     "a": 4,
+     "text": ""
+    }
+   ]
+  },
+  {
+   "ai": 1,
+   "text": "Done"
+  },
+  {
+   "me": 1,
+   "text": "ok"
+  },
+  {
+   "me": 1,
+   "text": "make the cup  bigger",
+   "notes": [
+    {
+     "a": 3.2,
+     "text": "here"
+    }
+   ]
+  }
+ ],
+ "templates": [],
+ "script": [
+  "Tea was found by accident, or so people say.",
+  "A leaf fell into hot water — and the smell filled the room.",
+  "Nineteen fifty-eight changed everything!",
+  "Now two thousand five hundred cups are poured every minute."
+ ],
+ "language": "en",
+ "idea_shown": "How tea was found #Film",
+ "duration": 22.46,
+ "project": "kitchen",
+ "scenes": [
+  {
+   "name": "Scene 0",
+   "a": 0.0,
+   "b": 5.5,
+   "picture": "s-c00.jpg"
+  },
+  {
+   "name": "Scene 1",
+   "a": 5.5,
+   "b": 11.0,
+   "picture": "s-c01.jpg"
+  },
+  {
+   "name": "Scene 2",
+   "a": 11.0,
+   "b": 16.5,
+   "picture": "s-c02.jpg"
+  },
+  {
+   "name": "Scene 3",
+   "a": 16.5,
+   "b": 22.0,
+   "picture": "s-c03.jpg"
+  }
+ ]
+}

@@ -1,0 +1,14 @@
+{
+ "sets": {
+  "kokoro": {"engine": "english", "language": "en"},
+  "vieneu": {"engine": "vietnamese", "language": "vi"}
+ },
+ "voices": [
+  {"id": "kokoro:af_heart", "name": "Heart", "about": "nữ, giọng Mỹ", "preview": "/dist/voices/af_heart.m4a"},
+  {"id": "kokoro:af_bella", "name": "Bella", "about": "nữ, giọng Mỹ", "preview": "/dist/voices/af_bella.m4a"},
+  {"id": "kokoro:am_michael", "name": "Michael", "about": "nam, giọng Mỹ", "preview": "/dist/voices/am_michael.m4a"},
+  {"id": "kokoro:am_fenrir", "name": "Fenrir", "about": "nam, giọng Mỹ", "preview": "/dist/voices/am_fenrir.m4a"},
+  {"id": "kokoro:bf_emma", "name": "Emma", "about": "nữ, giọng Anh", "preview": "/dist/voices/bf_emma.m4a"},
+  {"id": "kokoro:bm_george", "name": "George", "about": "nam, giọng Anh", "preview": "/dist/voices/bm_george.m4a"}
+ ]
+}

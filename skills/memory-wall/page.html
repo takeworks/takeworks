@@ -1,0 +1,864 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Memory wall</title>
+<style>
+  @font-face {
+    font-family: "Space Grotesk";
+    src: url("kit/SpaceGrotesk.ttf") format("truetype");
+    font-weight: 400 700;
+    font-display: block;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #0d0d0f;
+  }
+  .stage {
+    position: relative;
+    overflow: hidden;
+    background: #0d0d0f;
+  }
+  .layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  #bg-layer {
+    overflow: hidden;
+  }
+  #bg-video, #bg-img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    filter: blur(4px) brightness(0.72) saturate(0.95);
+    transform: scale(1.04);
+    transform-origin: center;
+  }
+  #bg-vignette {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0.06) 0%, rgba(0,0,0,0.42) 100%);
+    pointer-events: none;
+  }
+  #tiles {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  #title {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    font-family: "Space Grotesk", -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+    font-weight: 600;
+    color: #ffffff;
+    letter-spacing: 0.04em;
+    text-shadow: 0 2px 14px rgba(0, 0, 0, 0.78), 0 1px 3px rgba(0, 0, 0, 0.92);
+    white-space: nowrap;
+    pointer-events: none;
+    user-select: none;
+  }
+  #fg-webgl {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    filter: drop-shadow(0 10px 26px rgba(0, 0, 0, 0.44));
+  }
+  #fg-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    filter: drop-shadow(0 10px 26px rgba(0, 0, 0, 0.44));
+    display: none;
+  }
+  .hidden-media {
+    position: absolute;
+    width: 2px;
+    height: 2px;
+    opacity: 0;
+    pointer-events: none;
+    left: -9999px;
+  }
+</style>
+<script src="kit/motion.js"></script>
+</head>
+<body>
+<div id="stage" class="stage clip" data-label="Memory wall" data-start="0" data-duration="12">
+  <div id="bg-layer" class="layer">
+    <video id="bg-video" muted playsinline preload="auto" style="display:none"></video>
+    <img id="bg-img" alt="" style="display:none">
+    <div id="bg-vignette"></div>
+  </div>
+  <canvas id="tiles" class="layer"></canvas>
+  <div id="title"></div>
+  <canvas id="fg-webgl" style="display:none"></canvas>
+  <svg id="fg-svg" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <mask id="person-mask" mask-type="luminance" maskUnits="userSpaceOnUse">
+        <image id="svg-mask" x="0" y="0" preserveAspectRatio="xMidYMid slice"/>
+      </mask>
+    </defs>
+    <image id="svg-main" x="0" y="0" preserveAspectRatio="xMidYMid slice" mask="url(#person-mask)"/>
+  </svg>
+</div>
+
+<script>
+/*__FILL_DATA__*/
+(() => {
+  "use strict";
+  const D = window.__FILL__ || {
+    id: "demo",
+    width: 1080,
+    height: 1920,
+    fps: 30,
+    duration: 12,
+    title: "2026",
+    main: null,
+    mask: null,
+    cutout: null,
+    items: []
+  };
+
+  const W = D.width || 1080;
+  const H = D.height || 1920;
+  const FPS = D.fps || 30;
+  const DUR = Math.max(1, Number(D.duration) || 12);
+  const LANDSCAPE = W > H;
+
+  const stage = document.getElementById("stage");
+  stage.style.width = W + "px";
+  stage.style.height = H + "px";
+  stage.dataset.duration = String(DUR);
+
+  const tilesCanvas = document.getElementById("tiles");
+  tilesCanvas.width = W;
+  tilesCanvas.height = H;
+  const ctx = tilesCanvas.getContext("2d");
+
+  const titleEl = document.getElementById("title");
+  const bgVideo = document.getElementById("bg-video");
+  const bgImg = document.getElementById("bg-img");
+  const fgWebgl = document.getElementById("fg-webgl");
+  const fgSvg = document.getElementById("fg-svg");
+  const svgMaskDef = document.getElementById("person-mask");
+  const svgMaskImg = document.getElementById("svg-mask");
+  const svgMainImg = document.getElementById("svg-main");
+
+  const hasPerson = !!(D.cutout && D.cutout.has_person && D.mask && D.main);
+  const coverage = hasPerson ? (D.cutout.coverage || 0) : 0;
+  const headY = hasPerson ? (D.cutout.head_y || 0.25) : 0.24;
+  const centerX = hasPerson ? (D.cutout.center_x || 0.5) : 0.5;
+  const bbox = hasPerson && Array.isArray(D.cutout.bbox) ? D.cutout.bbox : [0.35, 0.35, 0.3, 0.65];
+
+  // Configure tiny crisp title near the head (moves cleanly to a flank when the head touches the top edge).
+  let titleZone = null;
+  if (D.title && String(D.title).trim()) {
+    const titleText = String(D.title).trim();
+    const size = Math.round(Math.min(W, H) * (LANDSCAPE ? 0.036 : 0.042));
+    titleEl.textContent = titleText;
+    titleEl.style.fontSize = size + "px";
+    let tx = Math.max(0.18, Math.min(0.82, centerX));
+    let ty = hasPerson
+      ? Math.max(0.08, Math.min(0.42, headY - (LANDSCAPE ? 0.065 : 0.055)))
+      : (LANDSCAPE ? 0.14 : 0.18);
+    if (hasPerson && headY < 0.14) {
+      tx = centerX < 0.5 ? 0.78 : 0.22;
+      ty = 0.11;
+    }
+    const px = tx * W;
+    const py = ty * H;
+    titleEl.style.left = px + "px";
+    titleEl.style.top = py + "px";
+    const halfW = Math.max(titleEl.offsetWidth * 0.5, titleText.length * size * 0.34, size * 1.15);
+    const halfH = Math.max(titleEl.offsetHeight * 0.5, size * 0.62);
+    const padX = Math.round(size * 0.45);
+    const padY = Math.round(size * 0.35);
+    titleZone = {
+      left: px - halfW - padX,
+      right: px + halfW + padX,
+      top: py - halfH - padY,
+      bottom: py + halfH + padY,
+      fade: Math.round(size * 2.1),
+    };
+  } else {
+    titleEl.style.display = "none";
+  }
+
+  // Deterministic PRNG seeded from video id (FNV-1a -> Mulberry32).
+  function makeRng(seedText) {
+    let h = 2166136261 >>> 0;
+    const s = String(seedText || "memory-wall");
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return () => {
+      h = (h + 0x6D2B79F5) >>> 0;
+      let t = Math.imul(h ^ (h >>> 15), 1 | h);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const rng = makeRng(D.id);
+  const pick = (arr) => arr[Math.floor(rng() * arr.length)];
+  const range = (a, b) => a + (b - a) * rng();
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const easeOutCubic = (x) => { const c = clamp(x, 0, 1); return 1 - Math.pow(1 - c, 3); };
+
+  // Build 20-24 floating tile slots with continuous depth recycling so the wall never gets sparse.
+  // When a person is close to the camera (high coverage), bias slots around the head/shoulders halo
+  // so plenty of tiles remain visible instead of hiding behind the torso.
+  const TARGET_SLOTS = LANDSCAPE ? 24 : 21;
+  const DEPTH_NEAR = 0.44;
+  const DEPTH_FAR = 1.72;
+  const DEPTH_SPAN = DEPTH_FAR - DEPTH_NEAR;
+  const DRIFT_SPEED = 0.68 / DUR;
+  const closeUp = hasPerson && coverage > 0.28;
+
+  const personCx = (bbox[0] + bbox[2] * 0.5) * W;
+  const personCoreTop = (bbox[1] + bbox[3] * 0.26) * H;
+  const personCoreHalfW = bbox[2] * 0.36 * W;
+
+  const slots = [];
+  const baseUnit = Math.min(W, H);
+  const widths = LANDSCAPE
+    ? [0.22, 0.26, 0.30, 0.34].map((k) => Math.round(baseUnit * k))
+    : [0.23, 0.27, 0.32, 0.37].map((k) => Math.round(baseUnit * k));
+  const ratios = LANDSCAPE ? [0.60, 0.68, 0.78, 1.15] : [0.64, 0.76, 1.18, 1.32];
+
+  for (let attempt = 0; attempt < 9000 && slots.length < TARGET_SLOTS; attempt++) {
+    let x, y;
+    if (closeUp && slots.length < Math.floor(TARGET_SLOTS * 0.78)) {
+      // Halo around upper sky and flanks beside head & shoulders.
+      const zone = rng();
+      if (zone < 0.46) {
+        x = range(-0.46, 0.46) * W;
+        y = range(-0.44, Math.min(-0.04, headY - 0.5 + 0.14)) * H;
+      } else {
+        const side = rng() < 0.5 ? -1 : 1;
+        x = side * range(0.24, 0.50) * W;
+        y = range(-0.34, 0.34) * H;
+      }
+    } else {
+      const angle = range(0, Math.PI * 2);
+      const dist = Math.sqrt(range(0.08, 1.0));
+      x = Math.cos(angle) * dist * W * (LANDSCAPE ? 0.48 : 0.52);
+      y = Math.sin(angle) * dist * H * (LANDSCAPE ? 0.44 : 0.44) - H * 0.04;
+      if (y > H * 0.36) continue;
+    }
+
+    const w = pick(widths);
+    const h = Math.round(w * pick(ratios));
+    const z0 = range(0.76, 1.66);
+
+    // Avoid hiding the tile dead-center behind a close-up person's torso.
+    if (closeUp) {
+      const px = W * 0.5 + x / z0;
+      const py = H * 0.48 + y / z0;
+      if (py > personCoreTop && Math.abs(px - personCx) < personCoreHalfW * 0.72) continue;
+    }
+
+    // Keep reasonable spacing between slots at similar depth.
+    const spaced = slots.every((s) => {
+      if (Math.abs(s.z0 - z0) > 0.34) return true;
+      return Math.abs(x - s.x) > (w + s.w) * 0.36 || Math.abs(y - s.y) > (h + s.h) * 0.38;
+    });
+    if (!spaced) continue;
+    slots.push({ x, y, w, h, z0, appear: 0, switches: [] });
+  }
+
+  // Fallback if tight spacing filtered too many slots.
+  while (slots.length < 16) {
+    const idx = slots.length;
+    const col = idx % 4;
+    const row = Math.floor(idx / 4);
+    const w = widths[idx % widths.length];
+    const h = Math.round(w * ratios[idx % ratios.length]);
+    slots.push({
+      x: ((col + 0.5) / 4 - 0.5) * W * 0.86,
+      y: ((row + 0.5) / 4 - 0.5) * H * 0.76 - H * 0.04,
+      w,
+      h,
+      z0: 0.84 + (idx % 5) * 0.17,
+      appear: 0,
+      switches: []
+    });
+  }
+
+  // Staggered appearance across the first 2.0 seconds in deterministic shuffled order.
+  const order = slots.map((_, i) => i);
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = order[i]; order[i] = order[j]; order[j] = tmp;
+  }
+  const APPEAR_SPAN = Math.min(1.9, DUR * 0.25);
+  for (let rank = 0; rank < slots.length; rank++) {
+    slots[order[rank]].appear = rank < 3 ? 0 : 0.04 + ((rank - 2) / Math.max(1, slots.length - 3)) * APPEAR_SPAN;
+  }
+
+  // Precompute all switch times across all slots in chronological order, then assign media items:
+  // - Follows the chronological order of D.items (already sorted by Footage.taken) as t advances.
+  // - Avoids showing the same media item on two visible slots at the same moment whenever possible.
+  // - Repeats smoothly when there are few items (e.g. 6 files).
+  const items = Array.isArray(D.items) ? D.items : [];
+  const intervals = [0.55, 0.72, 0.90, 1.08, 1.28, 1.46];
+  const events = [];
+  for (let s = 0; s < slots.length; s++) {
+    let t = slots[s].appear;
+    let step = 0;
+    while (t < DUR + 0.2) {
+      events.push({ t, slot: s, step, offset: range(0, 1.8) });
+      t += pick(intervals);
+      step++;
+    }
+  }
+  events.sort((a, b) => a.t - b.t || a.slot - b.slot);
+
+  const activeBySlot = new Array(slots.length).fill(-1);
+  const lastUsedTime = new Array(items.length).fill(-999);
+  let cursor = 0;
+
+  for (const ev of events) {
+    if (items.length === 0) break;
+    const prevInSlot = activeBySlot[ev.slot];
+    const counts = new Array(items.length).fill(0);
+    for (let s = 0; s < slots.length; s++) {
+      if (s !== ev.slot && activeBySlot[s] >= 0) counts[activeBySlot[s]]++;
+    }
+
+    // Target chronological position in the sorted pool so memories progress from earliest to latest.
+    const progressIndex = Math.floor((ev.t / DUR) * items.length);
+    const startIdx = (cursor + progressIndex) % items.length;
+    let best = -1;
+    let bestScore = Infinity;
+
+    for (let k = 0; k < items.length; k++) {
+      const cand = (startIdx + k) % items.length;
+      if (items.length > 1 && cand === prevInSlot) continue;
+      // Strongly prefer items not currently on screen, then least recently shown, then chronological order.
+      const dupPenalty = counts[cand] * 1000;
+      const recencyPenalty = Math.max(0, 2.5 - (ev.t - lastUsedTime[cand])) * 20;
+      const orderPenalty = k * 0.35;
+      const score = dupPenalty + recencyPenalty + orderPenalty;
+      if (score < bestScore) {
+        bestScore = score;
+        best = cand;
+      }
+    }
+    if (best < 0) best = 0;
+    activeBySlot[ev.slot] = best;
+    lastUsedTime[best] = ev.t;
+    cursor = (cursor + 1) % items.length;
+    slots[ev.slot].switches.push({ t: ev.t, item: best, offset: ev.offset });
+  }
+
+  // ---- Media loading (images + small tile videos + main/mask)
+  const imageCache = new Map();
+  const loadImage = (src, keep) => {
+    if (!src) return Promise.resolve(null);
+    if (keep && imageCache.has(src)) return imageCache.get(src);
+    const p = new Promise((resolve) => {
+      const img = new Image();
+      if (!window.__twExport) img.crossOrigin = "anonymous";
+      img.decoding = "sync";
+      const timer = setTimeout(() => resolve(null), 4000);
+      img.onload = () => { clearTimeout(timer); resolve(img); };
+      img.onerror = () => { clearTimeout(timer); resolve(null); };
+      img.src = src;
+    });
+    if (keep) imageCache.set(src, p);
+    return p;
+  };
+
+  // Preload static tile images and create hidden <video> elements for preview video tiles.
+  const tileImages = new Array(items.length).fill(null);
+  const tileVideos = new Array(items.length).fill(null);
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i];
+    if (it.kind === "image") {
+      loadImage(it.src, true).then((img) => { tileImages[i] = img; });
+    } else if (it.kind === "video" && !window.__twExport) {
+      const v = document.createElement("video");
+      v.className = "hidden-media";
+      v.crossOrigin = "anonymous";
+      v.muted = true;
+      v.loop = true;
+      v.playsInline = true;
+      v.preload = "auto";
+      v.src = it.src;
+      document.body.appendChild(v);
+      tileVideos[i] = v;
+    }
+  }
+
+  // Main background + foreground setup.
+  let mainVideo = null;
+  let maskVideo = null;
+  let glCtx = null;
+  let glProg = null;
+  let glTexMain = null;
+  let glTexMask = null;
+
+  if (D.main && D.main.kind === "video") {
+    if (!window.__twExport) {
+      if (D.main.poster) {
+        bgImg.src = D.main.poster;
+        bgImg.style.display = "block";
+      }
+      bgVideo.crossOrigin = "anonymous";
+      bgVideo.src = D.main.src;
+      bgVideo.style.display = "block";
+      mainVideo = bgVideo;
+    } else {
+      bgImg.style.display = "block";
+    }
+  } else if (D.main && D.main.kind === "image") {
+    bgImg.src = D.main.src;
+    bgImg.style.display = "block";
+  } else if (items.length > 0 && items[0].kind === "image") {
+    bgImg.src = items[0].src;
+    bgImg.style.display = "block";
+  }
+
+  function initWebGL() {
+    fgWebgl.width = W;
+    fgWebgl.height = H;
+    const gl = fgWebgl.getContext("webgl", { alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: true });
+    if (!gl) return false;
+    const vs = "attribute vec2 p;varying vec2 uv;void main(){uv=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}";
+    const fs = "precision mediump float;uniform sampler2D c,m;varying vec2 uv;void main(){vec3 rgb=texture2D(c,uv).rgb;float a=smoothstep(0.06,0.94,texture2D(m,uv).r);gl_FragColor=vec4(rgb*a,a);}";
+    const compile = (type, src) => {
+      const sh = gl.createShader(type);
+      gl.shaderSource(sh, src);
+      gl.compileShader(sh);
+      return sh;
+    };
+    const prog = gl.createProgram();
+    gl.attachShader(prog, compile(gl.VERTEX_SHADER, vs));
+    gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(prog);
+    gl.useProgram(prog);
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(prog, "p");
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    const makeTex = (unit) => {
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      const t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      return t;
+    };
+    glTexMain = makeTex(0);
+    glTexMask = makeTex(1);
+    gl.uniform1i(gl.getUniformLocation(prog, "c"), 0);
+    gl.uniform1i(gl.getUniformLocation(prog, "m"), 1);
+    glCtx = gl;
+    glProg = prog;
+    return true;
+  }
+
+  function setupSvgMask() {
+    fgSvg.setAttribute("width", String(W));
+    fgSvg.setAttribute("height", String(H));
+    fgSvg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    svgMaskDef.setAttribute("x", "0");
+    svgMaskDef.setAttribute("y", "0");
+    svgMaskDef.setAttribute("width", String(W));
+    svgMaskDef.setAttribute("height", String(H));
+    svgMaskImg.setAttribute("width", String(W));
+    svgMaskImg.setAttribute("height", String(H));
+    svgMainImg.setAttribute("width", String(W));
+    svgMainImg.setAttribute("height", String(H));
+    fgSvg.style.display = "block";
+    fgWebgl.style.display = "none";
+  }
+
+  let useWebglPreview = false;
+  if (hasPerson) {
+    if (window.__twExport) {
+      setupSvgMask();
+    } else {
+      maskVideo = document.createElement("video");
+      maskVideo.className = "hidden-media";
+      maskVideo.crossOrigin = "anonymous";
+      maskVideo.muted = true;
+      maskVideo.playsInline = true;
+      maskVideo.preload = "auto";
+      maskVideo.src = D.mask.src;
+      document.body.appendChild(maskVideo);
+      useWebglPreview = initWebGL();
+      if (useWebglPreview) {
+        fgWebgl.style.display = "block";
+      } else {
+        setupSvgMask();
+      }
+    }
+  }
+
+  function drawWebglPerson(mainSource, maskSource) {
+    if (!glCtx || !mainSource || !maskSource) return;
+    if (mainSource instanceof HTMLVideoElement && mainSource.readyState < 2) return;
+    if (maskSource instanceof HTMLVideoElement && maskSource.readyState < 2) return;
+    const gl = glCtx;
+    gl.viewport(0, 0, W, H);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    try {
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, glTexMain);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, mainSource);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, glTexMask);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, maskSource);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    } catch {
+      // Cross-origin or unloaded frame; skip until ready.
+    }
+  }
+
+  // Compute the visible state of every tile at time t.
+  function tileStatesAt(t) {
+    const visible = [];
+    for (let s = 0; s < slots.length; s++) {
+      const slot = slots[s];
+      if (t < slot.appear || slot.switches.length === 0) continue;
+      // Continuous depth wrapping so tiles never thin out near the end.
+      const rawZ = slot.z0 - DRIFT_SPEED * t;
+      let z = rawZ;
+      let wraps = 0;
+      while (z < DEPTH_NEAR) { z += DEPTH_SPAN; wraps++; }
+
+      const proj = 0.96 / z;
+      const enterT = slot.appear === 0 ? 1 : (t - slot.appear) / 0.34;
+      const enterScale = 0.85 + 0.15 * easeOutCubic(enterT);
+      let alpha = slot.appear === 0 ? 1 : easeOutCubic((t - slot.appear) / 0.24);
+      // Soft fade-in when a tile recycles onto the far depth plane, and soft fade-out right before near clip.
+      if (wraps > 0) alpha *= clamp((DEPTH_FAR - z) / 0.24, 0, 1);
+      alpha *= clamp((z - DEPTH_NEAR) / 0.10, 0, 1);
+      if (alpha <= 0.01) continue;
+
+      const ww = slot.w * proj * enterScale;
+      const hh = slot.h * proj * enterScale;
+      const cx = W * 0.5 + slot.x * proj;
+      const cy = H * 0.48 + slot.y * proj;
+      if (cx + ww * 0.5 < -20 || cx - ww * 0.5 > W + 20 || cy + hh * 0.5 < -20 || cy - hh * 0.5 > H + 20) continue;
+
+      // Active media item at time t.
+      let sw = slot.switches[0];
+      for (let k = 1; k < slot.switches.length; k++) {
+        if (slot.switches[k].t <= t) sw = slot.switches[k];
+        else break;
+      }
+      const age = Math.max(0, t - sw.t);
+      const isSwitch = sw !== slot.switches[0];
+      visible.push({ s, z, cx, cy, ww, hh, alpha, itemIdx: sw.item, age, isSwitch, offset: sw.offset, proj });
+    }
+    // Paint farthest tiles first so nearer tiles cleanly overlap farther ones.
+    visible.sort((a, b) => b.z - a.z);
+    return visible;
+  }
+
+  function drawRoundedClip(c, x, y, w, h, r) {
+    const rad = Math.min(r, w * 0.5, h * 0.5);
+    c.beginPath();
+    c.moveTo(x + rad, y);
+    c.lineTo(x + w - rad, y);
+    c.quadraticCurveTo(x + w, y, x + w, y + rad);
+    c.lineTo(x + w, y + h - rad);
+    c.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+    c.lineTo(x + rad, y + h);
+    c.quadraticCurveTo(x, y + h, x, y + h - rad);
+    c.lineTo(x, y + rad);
+    c.quadraticCurveTo(x, y, x + rad, y);
+    c.closePath();
+  }
+
+  function drawTiles(t, exactMap) {
+    ctx.clearRect(0, 0, W, H);
+    const list = tileStatesAt(t);
+    for (const tile of list) {
+      const it = items[tile.itemIdx];
+      if (!it) continue;
+      const source = exactMap ? exactMap.get(tile.s) : (it.kind === "image" ? tileImages[tile.itemIdx] : tileVideos[tile.itemIdx]);
+      if (!source) continue;
+      const sw = source.videoWidth || source.naturalWidth || 0;
+      const sh = source.videoHeight || source.naturalHeight || 0;
+      if (!sw || !sh) continue;
+
+      const x = tile.cx - tile.ww * 0.5;
+      const y = tile.cy - tile.hh * 0.5;
+      const radius = Math.max(8, 16 * tile.proj);
+
+      ctx.save();
+      ctx.globalAlpha = tile.alpha;
+      // Subtle elevation shadow behind each tile.
+      ctx.shadowColor = "rgba(0, 0, 0, 0.36)";
+      ctx.shadowBlur = Math.round(16 * tile.proj);
+      ctx.shadowOffsetY = Math.round(5 * tile.proj);
+      drawRoundedClip(ctx, x, y, tile.ww, tile.hh, radius);
+      ctx.fillStyle = "#141416";
+      ctx.fill();
+
+      // Clip inside rounded rect and paint cover-fitted media with subtle Ken Burns zoom.
+      ctx.shadowColor = "transparent";
+      ctx.clip();
+      const zoom = 1.0 + Math.min(0.10, tile.age * 0.08);
+      const targetAspect = tile.ww / tile.hh;
+      const srcAspect = sw / sh;
+      let cropW, cropH;
+      if (srcAspect > targetAspect) {
+        cropH = sh / zoom;
+        cropW = cropH * targetAspect;
+      } else {
+        cropW = sw / zoom;
+        cropH = cropW / targetAspect;
+      }
+      const sx = (sw - cropW) * 0.5;
+      const sy = (sh - cropH) * 0.5;
+      ctx.drawImage(source, sx, sy, cropW, cropH, x, y, tile.ww, tile.hh);
+
+      // Dim any tile passing behind the title so the small text stays crisp in every frame, without any box.
+      let titleProx = 0;
+      if (titleZone) {
+        const dx = Math.max(0, Math.max(x - titleZone.right, titleZone.left - (x + tile.ww)));
+        const dy = Math.max(0, Math.max(y - titleZone.bottom, titleZone.top - (y + tile.hh)));
+        const dist = Math.hypot(dx, dy);
+        if (dist < titleZone.fade) {
+          titleProx = dist <= 0 ? 1 : (1 - easeOutCubic(dist / titleZone.fade));
+        }
+      }
+      if (titleProx > 0.005) {
+        ctx.fillStyle = `rgba(10, 10, 12, ${(0.68 * titleProx).toFixed(3)})`;
+        ctx.fillRect(x, y, tile.ww, tile.hh);
+      }
+
+      // Gentle highlight flash right after a tile switches pictures (suppressed behind the title).
+      if (tile.isSwitch && tile.age < 0.11 && titleProx < 0.85) {
+        const flash = 0.28 * (1 - tile.age / 0.11) * (1 - titleProx);
+        ctx.fillStyle = `rgba(255, 255, 255, ${flash.toFixed(3)})`;
+        ctx.fillRect(x, y, tile.ww, tile.hh);
+      }
+
+      // Thin subtle rim to separate overlapping dark photos cleanly.
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.10)";
+      ctx.lineWidth = Math.max(1, 1.2 * tile.proj);
+      drawRoundedClip(ctx, x + 0.5, y + 0.5, tile.ww - 1, tile.hh - 1, radius);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // ---- Preview synchronization
+  let lastPreviewT = -1;
+  let lastClock = 0;
+  let pauseTimer = 0;
+
+  function syncVideo(v, target, running) {
+    if (!v || !v.duration || Number.isNaN(v.duration)) return;
+    const clamped = clamp(target, 0, Math.max(0, v.duration - 0.04));
+    if (running) {
+      if (v.paused) v.play().catch(() => {});
+      if (Math.abs(v.currentTime - clamped) > 0.16) v.currentTime = clamped;
+    } else {
+      v.pause();
+      if (Math.abs(v.currentTime - clamped) > 0.02) v.currentTime = clamped;
+    }
+  }
+
+  function renderPreview(t) {
+    if (window.__twRecord) return;
+    const now = performance.now();
+    const dt = t - lastPreviewT;
+    const running = dt > 0 && dt < 0.25 && (now - lastClock) < 250;
+    lastPreviewT = t;
+    lastClock = now;
+    clearTimeout(pauseTimer);
+
+    if (mainVideo) syncVideo(mainVideo, t, running);
+    if (maskVideo) syncVideo(maskVideo, t, running);
+
+    const active = tileStatesAt(t);
+    const activeVideos = new Set();
+    for (const tile of active) {
+      const it = items[tile.itemIdx];
+      if (it && it.kind === "video") {
+        const v = tileVideos[tile.itemIdx];
+        if (v) {
+          activeVideos.add(tile.itemIdx);
+          const loopDur = Math.max(0.4, it.seconds || v.duration || 2.5);
+          const vt = (tile.offset + tile.age) % loopDur;
+          syncVideo(v, vt, running);
+        }
+      }
+    }
+    for (let i = 0; i < tileVideos.length; i++) {
+      if (tileVideos[i] && !activeVideos.has(i)) tileVideos[i].pause();
+    }
+
+    drawTiles(t, null);
+    if (hasPerson && useWebglPreview) {
+      drawWebglPerson(mainVideo || bgImg, maskVideo);
+    }
+
+    pauseTimer = setTimeout(() => {
+      if (mainVideo) syncVideo(mainVideo, t, false);
+      if (maskVideo) syncVideo(maskVideo, t, false);
+      for (const v of tileVideos) if (v) v.pause();
+    }, 180);
+  }
+
+  if (mainVideo) {
+    mainVideo.addEventListener("loadeddata", () => {
+      if (!window.__twRecord) {
+        if (mainVideo.currentTime < 0.005) mainVideo.currentTime = 0.012;
+        renderPreview(tl.time());
+      }
+    });
+    mainVideo.addEventListener("seeked", () => { if (!window.__twRecord) renderPreview(tl.time()); });
+  }
+  if (maskVideo) {
+    maskVideo.addEventListener("loadeddata", () => {
+      if (!window.__twRecord) {
+        if (maskVideo.currentTime < 0.005) maskVideo.currentTime = 0.012;
+        renderPreview(tl.time());
+      }
+    });
+    maskVideo.addEventListener("seeked", () => { if (!window.__twRecord) renderPreview(tl.time()); });
+  }
+
+  // ---- Exact per-frame export path (WKWebView file:// and Edge/Chrome http://)
+  const frameUrl = (dir, index, maxFrames) => {
+    const n = clamp(Math.floor(index) + 1, 1, Math.max(1, maxFrames || 1));
+    return `${dir}/${String(n).padStart(5, "0")}.jpg`;
+  };
+
+  async function loadFrameWithFallback(dir, index, maxFrames) {
+    const url = frameUrl(dir, index, maxFrames);
+    let img = await loadImage(url, false);
+    if (!img && index > 0) img = await loadImage(frameUrl(dir, index - 1, maxFrames), false);
+    if (!img) img = await loadImage(frameUrl(dir, 0, maxFrames), false);
+    return { url, img };
+  }
+
+  let stillsChecked = null;
+  async function seekWait(v, sec) {
+    if (!v) return;
+    if (v.readyState < 1) {
+      await Promise.race([
+        new Promise((r) => v.addEventListener("loadedmetadata", r, { once: true })),
+        new Promise((r) => setTimeout(r, 4000))
+      ]);
+    }
+    const target = clamp(sec, 0, Math.max(0, (v.duration || DUR) - 0.04));
+    v.pause();
+    if (Math.abs(v.currentTime - target) > 0.01) {
+      const done = new Promise((r) => v.addEventListener("seeked", r, { once: true }));
+      v.currentTime = target;
+      await Promise.race([done, new Promise((r) => setTimeout(r, 2500))]);
+    }
+  }
+
+  async function renderExact(t) {
+    window.__twRecord = 1;
+    const f = Math.max(0, Math.floor(t * FPS + 0.02));
+    const list = tileStatesAt(t);
+    if (stillsChecked === null) {
+      const probeDir = (D.main && D.main.frames_dir) || (items.find((i) => i.frames_dir) || {}).frames_dir;
+      stillsChecked = probeDir ? !!(await loadImage(frameUrl(probeDir, 0, 1), false)) : true;
+    }
+
+    if (!stillsChecked) {
+      const waits = [];
+      if (mainVideo) waits.push(seekWait(mainVideo, t));
+      if (maskVideo) waits.push(seekWait(maskVideo, t));
+      for (const tile of list) {
+        const it = items[tile.itemIdx];
+        if (it && it.kind === "image") {
+          waits.push(loadImage(it.src, true).then((img) => { tileImages[tile.itemIdx] = img; }));
+        } else if (it && it.kind === "video" && tileVideos[tile.itemIdx]) {
+          const loopDur = Math.max(0.4, it.seconds || 2.5);
+          waits.push(seekWait(tileVideos[tile.itemIdx], (tile.offset + tile.age) % loopDur));
+        }
+      }
+      await Promise.all(waits);
+      drawTiles(t, null);
+      if (hasPerson && useWebglPreview) drawWebglPerson(mainVideo || bgImg, maskVideo);
+      return;
+    }
+
+    const loads = [];
+    const exactMap = new Map();
+
+    // Load exact tile frames for visible slots.
+    for (const tile of list) {
+      const it = items[tile.itemIdx];
+      if (!it) continue;
+      if (it.kind === "image") {
+        loads.push(loadImage(it.src, true).then((img) => { if (img) exactMap.set(tile.s, img); }));
+      } else if (it.kind === "video") {
+        const total = Math.max(1, it.frames || Math.round((it.seconds || 2) * FPS));
+        const vf = Math.floor(((tile.offset + tile.age) * FPS) % total);
+        loads.push(loadFrameWithFallback(it.frames_dir, vf, total).then(({ img }) => { if (img) exactMap.set(tile.s, img); }));
+      }
+    }
+
+    // Load exact main background + person mask stills.
+    let mainStillUrl = D.main && D.main.kind === "image" ? D.main.src : "";
+    let maskStillUrl = "";
+    if (D.main && D.main.kind === "video") {
+      loads.push(loadFrameWithFallback(D.main.frames_dir, f, D.main.frames).then(({ url, img }) => {
+        mainStillUrl = url;
+        if (img) {
+          bgVideo.style.display = "none";
+          bgImg.style.display = "block";
+          bgImg.src = url;
+        }
+      }));
+    }
+    if (hasPerson && D.mask) {
+      loads.push(loadFrameWithFallback(D.mask.frames_dir, f, D.mask.frames).then(({ url }) => {
+        maskStillUrl = url;
+      }));
+    }
+
+    await Promise.all(loads);
+    drawTiles(t, exactMap);
+
+    if (hasPerson && mainStillUrl && maskStillUrl) {
+      setupSvgMask();
+      svgMainImg.setAttribute("href", mainStillUrl);
+      svgMaskImg.setAttribute("href", maskStillUrl);
+    }
+  }
+
+  // Register timeline with TakeWorks Motion runtime.
+  const tl = Motion.timeline({ paused: true });
+  tl.to({}, { duration: DUR, ease: "none", onUpdate: () => renderPreview(tl.time()) }, 0);
+  window.__timelines = { wall: tl };
+  window.__twWait = () => renderExact(tl.time());
+
+  // Render first frame once static images decode.
+  Promise.all(items.filter((i) => i.kind === "image").slice(0, 12).map((i) => loadImage(i.src, true))).then(() => {
+    if (!window.__twRecord) renderPreview(0);
+  });
+})();
+</script>
+</body>
+</html>

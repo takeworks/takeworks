@@ -1,0 +1,17 @@
+{
+ "who": "people who cook at home",
+ "rules": [
+  {
+   "id": "r1",
+   "t": "No jokes about food"
+  },
+  {
+   "id": "r2",
+   "t": "Show the channel name “Slow Kitchen” small at the top"
+  },
+  {
+   "id": "r3",
+   "t": "Giọng đọc vang nhẹ, nhưng nhạc thì không vang"
+  }
+ ]
+}

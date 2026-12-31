@@ -1,0 +1,89 @@
+{
+  "fields": [
+    {
+      "key": "folder",
+      "label": "Photos and clips",
+      "label_vi": "Ảnh và clip",
+      "type": "files",
+      "accept": ["image", "video"],
+      "required": true,
+      "min_items": 8,
+      "help": "A linked folder ({folder}) or list of at least 8 photos and video clips in chronological order."
+    },
+    {
+      "key": "year",
+      "label": "Year or title",
+      "label_vi": "Năm hoặc tiêu đề",
+      "type": "text",
+      "default": "2026",
+      "max": 24,
+      "required": true,
+      "help": "The year (such as 2026) or short name of the trip or project shown in the opening and ending."
+    },
+    {
+      "key": "chapters",
+      "label": "Chapters",
+      "label_vi": "Các chương",
+      "type": "groups",
+      "required": false,
+      "min_items": 4,
+      "max_items": 8,
+      "help": "4 to 8 chapters in date order. Leave empty without an agent to group automatically by month or season. Each chapter has a short one-line heading and 2 to 4 unique file ids.",
+      "fields": [
+        {
+          "key": "heading",
+          "label": "Heading",
+          "label_vi": "Tiêu đề chương",
+          "type": "text",
+          "required": true,
+          "max": 28,
+          "help": "Short one-line heading (1 to 3 words) based only on the date, user note, or what is plainly visible."
+        },
+        {
+          "key": "files",
+          "label": "Photos or clips",
+          "label_vi": "Ảnh hoặc clip",
+          "type": "files",
+          "accept": ["image", "video"],
+          "required": true,
+          "min_items": 2,
+          "max_items": 4,
+          "help": "2 to 4 photo or video file ids for this chapter, in date order; never repeat a file across chapters."
+        }
+      ]
+    },
+    {
+      "key": "frame",
+      "label": "Frame",
+      "label_vi": "Khung hình",
+      "type": "choice",
+      "default": "9x16",
+      "required": true,
+      "options": [
+        { "value": "9x16", "label": "Portrait (9:16)", "label_vi": "Dọc (9:16)" },
+        { "value": "16x9", "label": "Landscape (16:9)", "label_vi": "Ngang (16:9)" }
+      ],
+      "help": "Video frame shape: 9x16 portrait or 16x9 landscape."
+    },
+    {
+      "key": "length",
+      "label": "Length (seconds)",
+      "label_vi": "Độ dài (giây)",
+      "type": "seconds",
+      "default": 35,
+      "min": 18,
+      "max": 60,
+      "required": true,
+      "help": "Total video length in seconds, from 18 to 60."
+    },
+    {
+      "key": "music",
+      "label": "Music",
+      "label_vi": "Nhạc nền",
+      "type": "file",
+      "accept": ["audio"],
+      "required": false,
+      "help": "Optional song code explicitly chosen by the user. Never pick a user song on your own; leave empty to compose music automatically."
+    }
+  ]
+}

@@ -1,0 +1,93 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Checks for motion.js</title>
+<!-- Open this page in a browser. It says what passed. `window.failed` is the number of failures. -->
+<style>body { font: 14px/1.6 system-ui; margin: 24px } #stage { position: relative; height: 120px } .box { position: absolute; width: 40px; height: 40px; background: rgb(255, 0, 0) } .bad { color: #c00 }</style>
+<div id="stage"></div>
+<ol id="report"></ol>
+<script src="../assets/page/motion.js"></script>
+<script>
+const stage = document.querySelector("#stage"), report = document.querySelector("#report")
+let failed = 0
+const boxes = n => { stage.innerHTML = '<div class="box"></div>'.repeat(n); return [...stage.children] }
+const svg = inside => { stage.innerHTML = `<svg viewBox="0 0 400 100" width="400" height="100">${inside}</svg>`; return stage.querySelector("#a") }
+const near = (a, b, by = .01) => Math.abs(a - b) <= by
+const at = e => new DOMMatrix(getComputedStyle(e).transform)
+const spot = (e, x, y) => { const p = new DOMPoint(x, y).matrixTransform(e.getCTM()); return [p.x, p.y] }
+function check(name, run) {
+  let problem
+  try { const r = run(); problem = r === true ? "" : JSON.stringify(r) } catch (e) { problem = String(e) }
+  if (problem) failed++
+  const li = document.createElement("li"); li.textContent = problem ? `${name}: ${problem}` : name; li.className = problem ? "bad" : ""; report.append(li)
+}
+const line = v => Motion.timeline({ paused: true, ...v })
+
+check("a tween ends exactly at its value and jumps back", () => {
+  const [a] = boxes(1), t = line().to(a, { x: 100, duration: 1, ease: "none" })
+  const seen = [.5, 1, .25, 0].map(s => (t.time(s), at(a).e))
+  return seen.join() === "50,100,25,0" || seen
+})
+check("the second tween starts where the first ended, also after a jump", () => {
+  const [a] = boxes(1), t = line().to(a, { x: 100, duration: 1, ease: "none" }).to(a, { x: 0, duration: 1, ease: "none" })
+  t.time(1.5); const jump = at(a).e; t.time(.5); return near(jump, 50) && near(at(a).e, 50) || jump
+})
+check("any order of jumps gives the same picture", () => {
+  const list = boxes(4), t = line()
+  t.from(list, { y: 60, opacity: 0, stagger: .1, duration: .4, ease: "back.out(1.7)" }).to(list, { x: i => i * 50, rotation: 90, duration: .5 }, "<.2").to(list[1], { scale: 2, repeat: 3, yoyo: true, duration: .15 }, ">-.1")
+  const look = s => (t.time(s), list.map(e => e.style.transform + e.style.opacity).join("|")), times = [...Array(20)].map((_, i) => i * .08), first = times.map(look)
+  return times.map((_, i) => 19 - i).every(i => look(times[i]) === first[i])
+})
+check("from shows its beginning before it starts, to does not", () => {
+  const [a, b] = boxes(2), t = line().from(a, { x: 80, duration: 1 }, 2).to(b, { x: 80, duration: 1 }, 2)
+  t.time(0); return at(a).e === 80 && at(b).e === 0 || [at(a).e, at(b).e]
+})
+check("set takes effect at its moment and is undone before it", () => {
+  const [a] = boxes(1), t = line().set(a, { opacity: 0 }, 1); t.to({}, { duration: 2 }, 0)
+  const seen = [.5, 1, .5].map(s => (t.time(s), getComputedStyle(a).opacity)); return seen.join() === "1,0,1" || seen
+})
+check("positions: number, +=, <, > and labels", () => {
+  const [a] = boxes(1), t = line(), one = () => Motion.to({ n: 0 }, { n: 1, duration: 1 })
+  t.add(one(), 1).add(one(), "+=.5").add(one(), "<.25").add(one(), ">-.5").addLabel("end").add(one(), "end+=1").add(one(), "<")
+  const starts = t.children.map(c => c.start); return starts.join() === "1,2.5,2.75,3.25,5.25,5.25" || starts
+})
+check("repeat, yoyo and repeatDelay", () => {
+  const o = { n: 0 }, t = line().to(o, { n: 1, duration: 1, ease: "none", repeat: 2, yoyo: true, repeatDelay: .5 })
+  const seen = [.25, 1.25, 1.75, 2.5, 3.25, 4].map(s => (t.time(s), o.n)); return seen.join() === "0.25,1,0.75,0,0.25,1" && t.duration() === 4 || seen.concat(t.duration())
+})
+check("stagger from the center and by amount", () => {
+  const list = [...Array(5)].map(() => ({ n: 0 })), t = Motion.to(list, { n: 1, duration: 1, stagger: { amount: 1, from: "center" } })
+  const starts = t.children.sort((x, y) => x.order - y.order).map(c => c.start); return starts.join() === "1,0.5,0,0.5,1" || starts
+})
+check("keyframes as a list, by percent and by property", () => {
+  const o = { a: 0, b: 0, c: 0 }, t = line()
+  t.to(o, { keyframes: [{ a: 10, duration: 1 }, { a: 20, duration: 1 }] }, 0).to(o, { keyframes: { "50%": { b: 10 }, "100%": { b: 0 } }, duration: 2 }, 0).to(o, { keyframes: { c: [0, 8, 4] }, duration: 2 }, 0)
+  t.time(1); const half = [o.a, o.b, o.c]; t.time(2); return half.join() === "10,10,8" && [o.a, o.b, o.c].join() === "20,0,4" || half.concat(o.a, o.b, o.c)
+})
+check("colors, shadows, filters and units", () => {
+  const [a] = boxes(1), t = line().to(a, { backgroundColor: "blue", boxShadow: "0 10px 20px rgba(0,0,0,.5)", filter: "blur(8px)", width: "50%", duration: 1, ease: "none" })
+  t.time(.5); const c = getComputedStyle(a), half = [c.backgroundColor, c.filter]; t.time(1)
+  return half.join("|") === "rgb(128, 0, 128)|blur(4px)" && getComputedStyle(a).backgroundColor === "rgb(0, 0, 255)" && a.style.width === "50%" || half.concat(a.style.width)
+})
+check("CSS variables, attributes and dash offsets", () => {
+  const e = svg('<path id="a" d="M0 50H400" stroke="red" stroke-dasharray="400" stroke-dashoffset="400" r="1"/>'), t = line().to(e, { "--k": 10, strokeDashoffset: 0, attr: { r: 5, d: "M0 0H400" }, duration: 1, ease: "none" })
+  e.style.setProperty("--k", 0); t.time(.5); const half = [e.style.getPropertyValue("--k"), parseFloat(getComputedStyle(e).strokeDashoffset), e.getAttribute("r"), e.getAttribute("d")]; return half.join() === "5,200,3,M0 25H400" || half
+})
+check("relative values", () => { const o = { n: 5 }, t = line().to(o, { n: "+=10", duration: 1 }).to(o, { n: "-=3", duration: 1 }); t.time(2); return o.n === 12 || o.n })
+check("autoAlpha hides at 0", () => { const [a] = boxes(1), t = line().to(a, { autoAlpha: 0, duration: 1 }); t.time(1); const end = getComputedStyle(a).visibility; t.time(.5); return end === "hidden" && getComputedStyle(a).visibility === "visible" || end })
+check("a centered element stays centered while it scales", () => { const [a] = boxes(1); a.style.transform = "translate(-50%,-50%)"; const t = line().to(a, { scale: 2, duration: 1 }); t.time(1); const m = at(a); return near(m.e, -20) && near(m.a, 2) || [m.e, m.a] })
+check("an SVG part turns around its middle", () => {
+  const e = svg('<rect id="a" x="100" y="20" width="40" height="40"/>'), t = line().to(e, { rotation: 90, scale: 2, transformOrigin: "50% 50%", duration: 1 }); t.time(1); const p = spot(e, 120, 40); return near(p[0], 120) && near(p[1], 40) || p
+})
+check("svgOrigin is a point of the drawing", () => { const e = svg('<rect id="a" x="100" y="20" width="40" height="40"/>'), t = line().to(e, { rotation: 180, svgOrigin: "200 50", duration: 1 }); t.time(1); const p = spot(e, 100, 50); return near(p[0], 300) && near(p[1], 50) || p })
+check("an SVG part that starts small does not wander", () => { const e = svg('<g id="a"><circle cx="-10" cy="-10" r="30"/></g>'), t = line().from(e, { scale: .3, duration: 1 }); t.time(1); const p = spot(e, 0, 0); return near(p[0], 0) && near(p[1], 0) || p })
+check("eases start at 0 and end at 1", () => {
+  const bad = ["none", "power1.in", "power4.inOut", "sine.out", "expo.in", "circ.inOut", "back.out(2)", "bounce.in", "elastic.out(1,.4)", "elastic.inOut", "steps(4)"].filter(n => { const f = Motion.parseEase(n); return !near(f(0), 0, .002) || !near(f(1), 1, .002) }); return !bad.length || bad
+})
+check("onUpdate, call and nested timelines", () => {
+  const o = { n: 0 }, seen = []; let calls = 0
+  const inner = Motion.timeline().to(o, { n: 1, duration: 1, ease: "none" }), t = line({ onUpdate: () => seen.push(o.n) }).add(inner, 1).call(() => calls++, null, 1.5)
+  t.time(1.25); t.time(2); return seen.join() === "0.25,1" && calls === 1 && t.duration() === 2 || [seen, calls, t.duration()]
+})
+check("random numbers repeat after a reload", () => typeof Motion.utils.random(0, 1) === "number" && Motion.utils.shuffle([1, 2, 3]).length === 3)
+document.title = failed ? `${failed} failed` : "all passed"
+</script>

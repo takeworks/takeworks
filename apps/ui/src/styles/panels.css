@@ -1,0 +1,30 @@
+/* Drag to resize the sidebar and the Scene panel. The widths live in --sidebar and --scenes written by lib/panels.ts, so do not put a transition on them. */
+.drag{position:fixed;z-index:6;top:0;bottom:0;left:calc(var(--sidebar) - 4px);width:12px;cursor:col-resize;touch-action:none;outline:0;--edge:4px}
+.drag::after{content:"";position:absolute;inset:0 auto 0 calc(var(--edge) - 1px);width:2px;border-radius:2px;background:color-mix(in srgb,var(--fg) 28%,transparent);opacity:0;pointer-events:none}
+@media(hover:hover){.drag:hover::after{opacity:1;transition:opacity 150ms var(--ease) 120ms}}
+.drag[data-dragging]::after,.drag:focus-visible::after{opacity:1;transition:none}.drag[data-hit]::after,.drag:focus-visible::after{background:var(--fg)}
+.drag[data-handle=scenes]{position:absolute;bottom:var(--timeline-h);left:auto;right:calc(var(--scenes) - 4px);--edge:8px;display:none}
+@media(pointer:coarse){.drag{width:24px;left:calc(var(--sidebar) - 8px);--edge:8px}.drag[data-handle=scenes]{right:calc(var(--scenes) - 8px);--edge:16px}}
+[data-dragging],[data-dragging] *{cursor:col-resize!important;user-select:none;-webkit-user-select:none}[data-dragging] iframe{pointer-events:none}
+.studio .drag[data-handle=sidebar]{display:none}.gb{display:none}
+/* text fades as the panel is squeezed below the minimum size */
+body:not(.studio) :is(.brand b,#nav span,#nav small,#nav h2,.cdat span){opacity:var(--sidebar-shown,1)}
+@media(min-width:761px){
+.ws{position:relative}.studio .ws[data-cards=installed]>.drag{display:block}
+.studio .pc .dt{gap:4px;padding-right:8px}.gb{display:grid;place-items:center;width:28px;height:28px;flex:none;border-radius:50%;color:var(--mfg)}.gb .ic{width:15px;height:15px;transform:scaleX(-1)}
+.pc :is(.dt>b,.dt .r,.ch b,.ch small,.ch span){opacity:var(--scenes-shown,1)}
+.ws[data-collapsed] .pc .dt{padding:0 0 0 11px}.ws[data-collapsed] .pc :is(.dt>b,.dt .r,.ch b,.ch span,.ch small,.kk){display:none!important}
+.ws[data-collapsed] .pc .cl{scrollbar-width:none}.ws[data-collapsed] .pc .cl li .ch{grid-template-columns:22px;padding:0 8px}
+.ws[data-collapsed] .pc li.kh .kk{display:grid!important;opacity:1;pointer-events:none;top:auto;bottom:2px;right:1px;width:16px;height:16px;background:var(--soft)}.ws[data-collapsed] .pc .kh .kk .ic{width:10px;height:10px}
+}
+@media(hover:hover){.gb:hover{color:var(--fg);background:color-mix(in srgb,var(--fg) 7%,transparent)}}
+@media(max-width:760px){.drag{display:none!important}body :is(.brand b,#nav span,#nav small,#nav h2,.cdat span){opacity:1!important}}
+/* Mac app: the three close, minimize, zoom buttons share a row with the collapse button. Opened in a browser, the logo still shows as before. */
+.sideTop_,.homeMark_{display:none}
+.mac #side>.brand{display:none}.mac .sideTop_{display:flex;align-items:center;height:52px;flex:none;padding-left:84px}
+.mac .homeMark_{display:block;width:52px;height:50px;margin:0 auto 20px}
+.mac body.rail:not(.studio) #top{padding-left:36px}.mac body.studio #top{padding-left:84px}/* the window buttons sit in this corner */
+.mac .welcome-main>header{padding-left:max(0px,calc(94px - clamp(24px,4.4vw,64px)))}
+@media(min-width:761px){.mac body.rail:not(.studio) .sideTop_ button{display:none}.mac body:not(.rail,.studio) #sidebar{display:none}.mac body:not(.rail,.studio) #top{padding-left:12px}}
+@media(max-width:760px){.mac body #top,.mac body.rail:not(.studio) #top{padding-left:84px}.mac body.open .sideTop_{visibility:visible}}
+.rail #nav{scrollbar-width:none}.rail #nav::-webkit-scrollbar{display:none}#nav{overflow-x:hidden}

@@ -1,0 +1,23 @@
+[package]
+name = "takeworks-sound"
+description = "Builds the voice track of a video, writes and mixes its music and effects, and measures songs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+html-escape.workspace = true
+realfft.workspace = true
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+takeworks-programs.workspace = true
+takeworks-video.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+unicode-normalization.workspace = true
+
+[lints]
+workspace = true

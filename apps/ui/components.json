@@ -1,0 +1,28 @@
+{
+  "$schema": "https://ui.shadcn.com/schema.json",
+  "style": "new-york",
+  "rsc": false,
+  "tsx": true,
+  "tailwind": {
+    "config": "",
+    "css": "src/styles/knowns.css",
+    "baseColor": "neutral",
+    "cssVariables": true
+  },
+  "aliases": {
+    "components": "@/components",
+    "utils": "@/lib/utils",
+    "ui": "@/components/ui",
+    "lib": "@/lib",
+    "hooks": "@/hooks"
+  },
+  "registries": {
+    "@knowns-ui": "https://ui.knowns.dev/r/{name}.json",
+    "@knowns-ui-pro": {
+      "url": "https://ui.knowns.dev/r/pro/{name}.json",
+      "headers": {
+        "Authorization": "Bearer ${KNOWNS_LICENSE_KEY}"
+      }
+    }
+  }
+}

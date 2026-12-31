@@ -1,0 +1,6 @@
+#tw-footage{filter:sepia(.3) saturate(1.12) contrast(1.05) brightness(1.02)}
+.lk .rule{position:absolute;left:0;top:0;width:@(7)px;height:100%;background:#F8B91A;transform-origin:50% 0}.lk .t{margin-left:@(34)px;font-family:Fraunces;font-weight:600;letter-spacing:-.015em;line-height:1.14;text-shadow:0 2px @(18)px rgb(0 0 0/.6)}
+.lk.title .t{font-size:@(88)px;text-wrap:balance}.lk.key .t{font-size:@(132)px}
+.lk .w.mark{background:linear-gradient(#F29A1F,#F29A1F) 0 86%/0 .3em no-repeat;padding:0 .08em;margin:0 -.08em}
+.tw-shade{opacity:.8}.cap{font-weight:500;font-size:$(caption)px;line-height:1.5;text-shadow:0 1px 3px rgb(0 0 0/.85),0 0 @(16)px rgb(0 0 0/.5)}
+.cap .tw-word{padding:0 .14em;margin:0 -.06em;border-radius:.12em;background:linear-gradient(#F8B91A,#F8B91A) 0 50%/0 100% no-repeat}.cap .tw-word.on{color:#1B1A19;text-shadow:none}

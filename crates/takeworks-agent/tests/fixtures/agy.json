@@ -1,0 +1,31 @@
+{
+ "steps": [
+  "Đọc lại bản dựng",
+  "Đọc lời và giờ từng chữ",
+  "Đọc lại bản dựng",
+  "Vẽ và viết chuyển động",
+  "Đọc lại bản dựng",
+  "Xem lại khung hình",
+  "Chụp thử để tự soi",
+  "Xem lại khung hình",
+  "Sửa cảnh",
+  "Chụp thử để tự soi",
+  "Xem lại khung hình"
+ ],
+ "said": [
+  "I will check where the video stands right now so I know what is already set up.\n",
+  "I am checking the writing guidelines first so the two short lines match the length and style rules.\n",
+  "I am drafting the two short English sentences that explain why leaves turn yellow so we can check them for clarity and accuracy.\n",
+  "Those two lines ran a bit long for a six second video, so I am trimming them down to fit the timing cleanly.\n",
+  "I will tighten the phrasing slightly further so the timing sits right at six seconds.\n",
+  "I am setting up the silent timing and visual guidelines for the six second video next.\n",
+  "I am now drawing the three simple scenes in a warm paper and botanical style with Slow Kitchen placed small at the top. You will see an autumn branch stop making green, a close view of the green fading to reveal the yellow underneath, and a single yellow leaf drifting gently to rest.\n",
+  "I will now capture frames from each scene to inspect the drawings, timing, and text layout.\n",
+  "The layout and wording look clear, though I spotted a few details to polish. I am moving the autumn sun out from behind the upper leaf in the first scene, softening the edge where the green fades into yellow in the close view, and lowering the falling leaf so it lands snugly on the hill at the end.\n",
+  "I will run one final check on the updated scenes to confirm everything passes cleanly.\n",
+  "I made a quiet, simple animated video with no voice that tells why leaves turn yellow in two short sentences, with Slow Kitchen held small and steady at the top throughout. It moves from an autumn branch where green drops fade out, to a close view of the green softly melting away to uncover the hidden yellow beneath, and finishes as a single yellow leaf drifts down onto a warm hill. When you watch it, take a close look at the reading pace of the two sentences and the smooth fade from green to yellow in the middle scene to make sure the calm rhythm feels right to you.\n"
+ ],
+ "answer": "I made a quiet, simple animated video with no voice that tells why leaves turn yellow in two short sentences, with Slow Kitchen held small and steady at the top throughout. It moves from an autumn branch where green drops fade out, to a close view of the green softly melting away to uncover the hidden yellow beneath, and finishes as a single yellow leaf drifts down onto a warm hill. When you watch it, take a close look at the reading pace of the two sentences and the smooth fade from green to yellow in the middle scene to make sure the calm rhythm feels right to you.",
+ "tokens": 126980,
+ "session": "c-1"
+}

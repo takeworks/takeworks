@@ -1,0 +1,40 @@
+/* What the agent calls: one line, with the thing it made. No outline, no strikethrough, so the conversation stays the focus */
+.tcs_{display:flex;flex-direction:column;gap:2px;margin:0 -10px}
+.tcHead_{width:100%;display:grid;grid-template-columns:32px minmax(0,1fr) auto auto 14px;align-items:center;column-gap:12px;min-height:50px;padding:7px 10px;border-radius:12px}
+.tcHead_:not(:disabled):active{scale:.992}.tcHead_:disabled{cursor:default}
+@media(hover:hover){.tcHead_:not(:disabled):hover{background:color-mix(in srgb,var(--fg) 4%,transparent)}.tcHead_:hover .tcOpen_{opacity:1}}
+.tcO_{position:relative;width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:color-mix(in srgb,var(--fg) 7%,transparent);color:var(--mfg);transition:color var(--normal) var(--ease),background-color var(--normal) var(--ease)}
+.tcDoneMark_{position:absolute;right:-4px;bottom:-4px;width:16px;height:16px;border-radius:50%;display:grid;place-items:center;background:var(--panel)}.tcDoneMark_ .ic{width:11px;height:11px;stroke-width:2.6;color:var(--fg)}
+.tcDot_{position:absolute;right:-1px;bottom:-1px;box-shadow:0 0 0 2.5px var(--panel)}
+/* running: the cell lights up, a streak runs around the border */
+.tc_[data-st=running] .tcO_{color:var(--fg);background:color-mix(in srgb,var(--fg) 10%,transparent)}
+@property --tcg{syntax:"<angle>";inherits:false;initial-value:0deg}
+.tc_[data-st=running] .tcO_::after{content:"";position:absolute;inset:-1.5px;border-radius:11.5px;padding:1.5px;background:conic-gradient(from var(--tcg),transparent 55%,var(--fg));mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);animation:tcSpin 1.5s linear infinite}
+@keyframes tcSpin{to{--tcg:360deg}}
+.tcText_{min-width:0;display:block}.tcText_ b{display:block;font-weight:500;font-size:14px;line-height:19px}
+.tcText_ small{display:block;font-size:12.5px;line-height:17px;color:var(--mfg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tc_[data-st=running] small{animation:tcSwap var(--slow) var(--ease)}@keyframes tcSwap{from{opacity:0;transform:translateY(5px)}}
+.tcTime_{font-size:12.5px;color:var(--mfg);font-variant-numeric:tabular-nums;min-width:30px;text-align:right}
+.tcOpen_{width:14px;height:14px;color:var(--mfg);opacity:.45;transition:transform var(--slow) var(--glide),opacity var(--fast) var(--ease)}.tc_[data-open] .tcOpen_{transform:rotate(180deg);opacity:1}.tc_[data-st=running] .tcOpen_{visibility:hidden}
+.tc_[data-st=stop] b{color:var(--mfg)}
+/* what it made */
+.tcScenes_{display:flex;gap:3px}.tcScenes_ img{height:calc(34px/max(1,var(--ti,.5625)));width:auto;aspect-ratio:var(--ti,.5625);border-radius:4px;object-fit:cover;object-position:top;background:var(--soft);transition:transform var(--slide) var(--glide)}
+@media(hover:hover){.tcHead_:hover .tcScenes_ img{transform:translateY(-2px)}.tcHead_:hover .tcScenes_ img:nth-child(2n){transform:translateY(1px)}}
+.tcWave_{display:flex;align-items:center;gap:2px;height:24px}.tcWave_ i{width:2px;border-radius:2px;background:color-mix(in srgb,var(--fg) 55%,transparent)}
+/* expanded */
+.tcBody_{margin-left:26px;padding:4px 10px 14px 28px;border-left:1.5px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0}
+.tcLog_{display:grid;gap:5px;font-size:12.5px;color:var(--mfg)}.tcLog_ li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px}.tcLog_ span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tcLog_ time{font-variant-numeric:tabular-nums}
+.tcBody_>*+.tcLog_{border-top:1px solid var(--line);padding-top:12px}
+.tcs_ .waveform{padding:2px 10px 14px 54px}
+.studio .tcs_{margin:0 -6px}.studio .tcHead_{padding:5px 6px;min-height:42px;column-gap:10px;grid-template-columns:28px minmax(0,1fr) auto 12px}.studio .tcO_{width:28px;height:28px;border-radius:8px}.studio .tcThing_{display:none}.studio .tcText_ b{font-size:13px}.studio .tcBody_{margin-left:19px;padding-left:20px}.studio .tcs_ .waveform{padding-left:44px}
+@media(max-width:760px){.tcHead_{grid-template-columns:32px minmax(0,1fr) auto 14px}.tcThing_{display:none}}
+@media(prefers-reduced-motion:reduce){.tcO_::after{animation:none!important}}
+.tcThing_{grid-column:3}.tcTime_{grid-column:4}.tcOpen_{grid-column:5}.studio .tcTime_{grid-column:3}.studio .tcOpen_{grid-column:4}@media(max-width:760px){.tcTime_{grid-column:3}.tcOpen_{grid-column:4}}
+
+/* ================= A SMALL LINE: icon, name, result, time. Details show only when opened ================= */
+.tcs_,.studio .tcs_{gap:0;margin:0 -8px}
+.tcHead_,.studio .tcHead_{grid-template-columns:16px minmax(0,1fr) auto 12px;column-gap:9px;min-height:28px;padding:3px 8px;border-radius:8px;font-size:13px;color:var(--mfg)}
+.tcO_,.studio .tcO_,.tc_[data-st=running] .tcO_{width:16px;height:16px;border-radius:0;background:none;color:inherit}.tcO_ .ic{width:14px;height:14px}.tcO_::after,.tcDoneMark_{display:none!important}.tcDot_{right:-3px;bottom:-2px;box-shadow:none}
+.tcText_{display:flex;align-items:baseline;gap:8px;overflow:hidden}.tcText_ b,.studio .tcText_ b{flex:none;max-width:100%;font-size:13px;line-height:20px;font-weight:400;color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tcText_ small{flex:0 1 auto;min-width:0;line-height:20px}
+.tcTime_{font-size:12px;min-width:0}.tcOpen_{width:12px;height:12px;opacity:0}.tc_[data-open]>.tcHead_ .tcOpen_{opacity:1}.tcHead_:focus-visible .tcOpen_{opacity:1}
+.tcBody_{margin-left:15px;padding:6px 8px 12px 17px;border-left-width:1px;gap:10px;font-size:13px}.tcThing_,.studio .tcThing_{display:block!important;grid-area:auto;justify-self:start}.tcThing_ .tcScenes_ img{height:calc(64px/max(1,var(--ti,.5625)))}.tcs_ .waveform{padding:2px 8px 10px 33px}
+.tcTime_,.studio .tcTime_{grid-column:3}.tcOpen_,.studio .tcOpen_{grid-column:4}

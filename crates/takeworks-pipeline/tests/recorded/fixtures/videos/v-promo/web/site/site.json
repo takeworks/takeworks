@@ -1,0 +1,28 @@
+{
+ "url": "https://example.com",
+ "shots": [
+  "1.jpg",
+  "2.jpg"
+ ],
+ "background": "#ffffff",
+ "colors": [
+  "#111111",
+  "#C2552B"
+ ],
+ "fonts": [
+  "Inter"
+ ],
+ "headings": [
+  "The pot",
+  "Pour better"
+ ],
+ "buttons": [
+  "Buy"
+ ],
+ "logo": [
+  12.4,
+  20.5,
+  100,
+  40
+ ]
+}

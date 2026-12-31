@@ -1,0 +1,18 @@
+/* Project: list in the sidebar, description line on the home page, edit dialog, project switcher in the top bar */
+#nav .navHead_{display:flex;align-items:center;padding-right:2px}#nav .navHead_ h2{flex:1}#nav .navHead_ button{width:28px;height:28px;padding:0;margin-top:12px;justify-content:center}#nav .navHead_ .ic{width:15px;height:15px}
+.o_{width:20px;height:20px;border-radius:6px;flex:none;display:grid;place-items:center;font:600 11px/1 BVN;font-style:normal;color:var(--fg);background:color-mix(in srgb,var(--fg) 11%,transparent)}#nav .o_{margin:0 -1px}#nav [aria-current] .o_{background:var(--pri);color:var(--prifg)}
+#nav .navEmpty_{color:var(--mfg);font-size:12.5px;line-height:18px;padding:4px 9px}
+.rail #nav .navHead_ h2,.rail #nav .navEmpty_{display:none}.rail #nav .navHead_{justify-content:center;padding:0}
+.styleRow_{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 18px;margin-top:14px;color:var(--mfg);font-size:13px}
+.crumb{min-width:0}.projectPick_{display:flex;align-items:center;gap:2px;min-width:0;flex:0 1 auto}.projectPick_>i{color:var(--mfg);opacity:.6;font-style:normal;margin-right:6px}
+/* picker: Knowns UI's Combobox. The app's CSS is not in any layer, so the button and search box parts must be redeclared */
+.cb_{height:39px;padding:0 10px 0 12px;border-radius:10px!important;background:var(--soft);font:400 14px/21px BVN;box-shadow:none;flex:1}.cb_:not(:disabled):active{scale:.99}.cb_:focus-visible,.cb_[aria-expanded=true]{box-shadow:0 0 0 1.5px var(--mfg);outline:0}
+.cb_.compact_{height:28px;width:auto;max-width:210px;gap:7px;padding:0 6px 0 5px;border-radius:8px!important;background:none;color:var(--mfg);font-size:13.5px;box-shadow:none}.cb_.compact_[aria-expanded=true]{background:color-mix(in srgb,var(--fg) 8%,transparent);color:var(--fg)}.cb_ .o_,.kb_ .o_{width:18px;height:18px;border-radius:5px;font-size:10px}
+@media(hover:hover){.cb_.compact_:hover{background:color-mix(in srgb,var(--fg) 6%,transparent);color:var(--fg)}}
+.kb_{min-width:248px;font-family:BVN;font-weight:400}.kb_>div{border-color:var(--line)}.kb_ input,.sm_ .kb_ input{background:none;border:0;border-radius:0;padding:0;outline:0;box-shadow:none;font:400 13.5px/20px BVN}
+.projectName_ small{display:block;color:var(--mfg);font-size:12.5px;line-height:18px;font-weight:400}
+
+.projectName_ footer{align-items:center}.projectName_ footer .oldBtn_,.projectName_ footer span{margin-right:auto}.projectName_ footer span{font-size:13.5px}.projectName_ .dangerBtn_{color:var(--danger)}
+@media(max-width:760px){.projectPick_{display:none}.rail #nav .navHead_ h2,.rail #nav .navEmpty_{display:block}}
+/* in a menu the letter takes the room of an icon, so every row starts and sits the same */
+[role=menu] .o_{width:18px;height:18px;margin:-1px;border-radius:5px;font-size:10px}

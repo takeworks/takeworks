@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>TakeWorks</title>
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="apple-touch-icon" href="/icon-180.png" />
+    <script>
+      // runs before the first paint so the background never flashes
+      if (localStorage.skLang == "vi") document.documentElement.lang = "vi"
+      {
+        const t = localStorage.skTheme
+        document.documentElement.classList.toggle("dark", t ? t == "dark" : matchMedia("(prefers-color-scheme:dark)").matches)
+      }
+    </script>
+  </head>
+  <body>
+    <div id="root" style="display: contents"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

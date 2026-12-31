@@ -1,296 +1,145 @@
 <p align="center">
-  <img src="docs/assets/logo.png" alt="shorts-kit logo" width="128">
+  <img src="docs/images/icon.png" width="96" alt="TakeWorks icon">
 </p>
 
-# shorts-kit
+<h1 align="center">TakeWorks</h1>
 
-[![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.knowns.dev)
-[![Facebook group](https://img.shields.io/badge/Facebook-Agentic%20Coding%20Vietnam-1877F2?logo=facebook&logoColor=white)](https://www.facebook.com/groups/agentic.coding.vietnam)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+<p align="center">
+  Type a sentence, get a finished video, on your own computer.
+</p>
 
-![shorts-kit: narrated shorts and product promos, vertical or landscape, made with your coding agent](docs/assets/cover.webp)
+<p align="center">
+  <a href="https://takeworks.app">Website</a> ·
+  <a href="https://takeworks.app/link/discord">Discord</a> ·
+  <a href="https://takeworks.app/download">Download</a> ·
+  <a href="#make-your-first-video">First video</a> ·
+  <a href="#build-from-source">Build from source</a> ·
+  <a href="CONTRIBUTING.md">Contributing</a>
+</p>
 
-Make narrated vertical shorts (TikTok, YouTube Shorts, Reels), and product promos in 9:16 or 16:9, with a coding
-agent and [Remotion](https://www.remotion.dev).
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-f97316" alt="License: AGPL-3.0"></a>
+  <img src="https://img.shields.io/badge/macOS-Apple%20chip-444" alt="macOS on Apple chips">
+  <img src="https://img.shields.io/badge/Windows-64--bit-444" alt="64-bit Windows">
+  <img src="https://img.shields.io/badge/built%20with-Rust%20%2B%20React-444" alt="Built with Rust and React">
+</p>
 
-You talk to your agent ("make a video about why the sky is blue"). The agent follows
-the kit's skills step by step: facts first, a storytelling flow, the script, the voice,
-the scenes, stills to check, the render, the cover and the caption. You review, then you
-upload the file yourself. The kit never posts anything.
+![TakeWorks: type a sentence, get a video](docs/images/banner.webp)
 
-The rules and skills come from a private pipeline that took a new knowledge channel from
-zero to about 120k views on its best video in two months. Every rule keeps the reason it
-exists, because most of them were written after a published video broke it. They are
-defaults: change them for your own channel.
+An agent finds sources, writes the script, records the voice, draws every scene and mixes the sound. You change things by chatting, or by hand in the Studio. The result is an MP4 on your disk.
 
-## Results
+**[Download it for Mac or Windows](https://takeworks.app/download)**. It is a free beta. The Windows installer is not signed yet, so Windows shows a warning.
 
-The channel these rules came from, two months in. The best videos and the flops sit side
-by side on purpose: topics close to the audience carried it (tens of thousands of views),
-topics that drifted from the channel's niche got a few hundred. The kit cannot pick your
-topic for you.
+> [!NOTE]
+> **Looking for shorts-kit?** This repository was shorts-kit, a Remotion kit for coding agents, until version 2.2.0. It is still here, under the MIT license, on the [`shortskit-legacy`](https://github.com/takeworks/takeworks/tree/shortskit-legacy) branch: `git clone -b shortskit-legacy https://github.com/takeworks/takeworks.git shorts-kit`. TakeWorks is a new app and does not open shorts-kit projects.
 
-![A TikTok profile grid: 122.1K, 63.3K, 48.4K, 31.7K and 11.8K views next to 3,692, 768, 349 and 232](docs/assets/tiktok-results.jpg)
+## Made with TakeWorks
 
-What a finished run reports, from the original private pipeline (it also copied files to
-a NAS and applied that channel's own swearing rule; neither is part of this kit):
+![Three short videos: an octopus with three hearts, a tulip bulb under the soil, and a flight to a small island](docs/images/demo.webp)
 
-![An agent's end-of-run report: narration, TTS, scenes, render, loudness and encode, cover, caption, hand-off, and the fact checks it caught](docs/assets/agent-run.jpg)
+Each of these started as one or two sentences. The agent drew them in code. The satellite pictures are NASA Blue Marble and [EOxCloudless](https://cloudless.eox.at) 2016 by EOX IT Services GmbH, CC BY 4.0 (contains modified Copernicus Sentinel data 2016).
 
-## What is in the box
+## Features
 
-- **10 agent skills** (`.claude/skills/sk-*`), started by `sk-pipeline` (shorts) or `sk-promo` (ads and launch films). They work in
-  Claude Code, and in any agent that reads `AGENTS.md` (Codex, OpenCode, ...).
-- **SOUL.md**: your channel's rulebook. Voice, sentence style, writing for a
-  text-to-speech voice, safe zones, captions, audio, facts, covers, hand-off. Each rule
-  is tagged `[measured]`, `[default]`, `[craft]` or `[hard]` so you know how freely to
-  change it.
-- **20 storytelling flows** (`docs/flows/`): Three reasons, Trace back, Explain it,
-  Reading a graph, Empty world with a late reveal, and more. Each has beats, when to use
-  it and its traps.
-- **A fact ledger** (`docs/facts/`). No sentence goes into a script before its claim
-  has a verified record, and the linter enforces it.
-- **A Remotion library** (`src/shared/`): word-timed captions, kinetic type, safe-zone
-  overlay, music bed and SFX, camera moves, and an illustrated world (sky, sea, sun,
-  moon, stars, clouds, rain, birds, people, fish).
-- **Maps and a globe** (`src/shared/map/`): satellite imagery with a camera that flies
-  from country to street and stays sharp, coastlines, borders and rivers from Natural
-  Earth, routes that draw on, pins, measured distances, filled regions, a ready Vietnam map
-  with the Hoàng Sa and Trường Sa archipelagos, a 3D globe with great-circle lines, and a
-  pull-out from any scene to the globe.
-- **Shared graphics** for any video: strike-and-replace, slot word, word slam, typewriter,
-  hand-drawn circles, arrows, underlines, cross-outs and stamps, and charts that stay true to
-  scale (compare bars, progress ring, unit grid, odometer). Browse them with `bun run dev gallery`.
-- **Your own voice or footage instead of TTS** (`bun run ingest`, `bun run cut`): Whisper
-  transcribes the recording, fillers, retakes and long silences are proposed as cuts, and
-  the cut voice drives the video like a TTS voice would. Film yourself (`talking-head`, the
-  take is the background and effects stay off your face) or bring a voice recording only.
-  The words stay what was said: every claim in them still needs a verified fact. See
-  [docs/visuals/talking-head.md](docs/visuals/talking-head.md).
-- **Product promos** (`sk-promo`, `docs/promo/`): the gates an agency would run, in order: objective and
-  placement, the user's pain first, concept routes, a confirmed treatment, a timed animatic with the real music
-  on a measured beat grid (`bun run beats`) and a scratch voice (`bun run voice`), a shot-by-shot storyboard,
-  then the build, cutdowns (15 s, 6 s) and a stranger comprehension test. Vertical feed ads and 16:9 launch films.
-- **A shot library** (`docs/shots/`): 160+ named motion recipes (camera, typography, UI entrances, rhythm,
-  transitions, effects, outros, isometric piles, real typed search), each with parameters in frames, and sound
-  cards for the SFX pack. Storyboard shots name their card.
+### Chat to make it
 
-  ![Twelve shot cards' demos playing at once: kinetic type, card flips, a 3D camera, transitions, a neon frame, a 3D carousel, a card stack, gauges, type assembly, a slam entrance, element moves and a beat cut](docs/assets/shots.webp)
-- **Real interface components** in films (`docs/promo/real-ui.md`): Knowns UI by default, or a product's own
-  components copied from its repo, driven frame by frame, deterministic (a render twice gives the same file);
-  `bun run capture` for real pages (`--type` to type into the page's own search, `--hide` for overlays).
-- **GSAP** on Remotion's clock (`src/shared/motion/gsap.ts`): `useGsap` builds one paused timeline in frames and
-  seeks it every frame, SplitText included; `bun run check` rejects ticker-driven tweens (§12e).
-- **3D**: a Three.js scene kit (`src/shared/three/`: shots, camera rigs, callouts glued to a model) and procedural
-  models built headless with Blender (`bun run model`), plus CSS-3D isometric piles and turns
-  (`src/shared/motion/iso.tsx`).
-- **8 CC0 sound effects** generated by the kit (`public/sfx/`), and a guide to using
-  them ([docs/shots/sfx/](docs/shots/sfx/README.md)).
-- **Scripts** for every step, from TTS with word timestamps to a platform-ready encode.
-- **A local dashboard** (`bun run preview`) showing each video's progress, the render,
-  the stills, the cover at profile-grid size, and the caption ready to copy. The Script tab
-  plays the voice with the spoken word highlighted; the Storyboard tab shows every planned
-  shot with its line, still and playback, for approval before scenes are built. The steps
-  it tracks come from `docs/pipeline.json`, so a step your channel adds shows up too.
+Say what you want and watch the steps as they happen. Ask for changes in plain words, or pause the preview and comment on one spot, one area or a stretch of time.
 
-![The shared library playing at once: sea, moon, rain, props, figures, kinetic type, marks, odometer, satellite map, regions, a globe line, a globe reveal, a 3D model and an isometric pile](docs/assets/gallery.webp)
+![A chat on the left, the finished video on the right](docs/images/chat.webp)
 
-![The preview dashboard: the example video at 12/12 steps, with its player, voice timings and stills](docs/assets/preview.jpg)
+### Studio for the details
 
-## Requirements
+Press <kbd>Tab</kbd> to switch. You get scenes, narration, sound effects and music on a timeline. Move, resize, recolor or retype anything on the picture. Lock a scene to keep it as it is.
 
-- [Bun](https://bun.sh) 1.3 or later
-- [ffmpeg](https://ffmpeg.org) and ffprobe on your `PATH`
-- A coding agent: [Claude Code](https://claude.com/claude-code), Codex, OpenCode, ...
-- A voice. The default depends on the video's language; pick another any time:
-  - **English → `edge`** (Microsoft Edge online voices): free, no key. The service
-    sometimes stops answering; `bun run tts` retries.
-  - **Vietnamese → `vieneu`** ([VieNeu-TTS](https://github.com/pnnbao97/VieNeu-TTS)):
-    free and offline on CPU, 25 preset voices or clone your own. Needs Python 3.10+.
-  - [ElevenLabs](https://elevenlabs.io): best quality in either language, needs an API key.
-  - `say` (built into macOS): free and offline, for testing only. The example uses it
-    so the kit runs with no network.
-  - **Your own recording** (optional): needs [whisper.cpp](https://github.com/ggml-org/whisper.cpp)
-    (`whisper-cli`) and its `large-v3-turbo` model, below.
+No agent is needed here. Add your clips, photos and music to a new video, then cut, layer, add text, keyframes, speed changes and transitions, and export.
 
-Install the tools:
+![The Studio with a preview, a list of scenes and a timeline](docs/images/studio.webp)
 
-```bash
-# macOS
-brew install bun ffmpeg
+### Skills you can call with `#`
 
-# Linux
-curl -fsSL https://bun.sh/install | bash
-sudo apt install ffmpeg
+A skill teaches the agent one thing: a way of telling, a visual style, a caption look, or a rule such as SafeZone. Start from the built-in ones, make your own, or save one from a video you like. [How a skill is built](docs/skills.md).
 
-# Windows (PowerShell)
-powershell -c "irm bun.sh/install.ps1 | iex"
-winget install ffmpeg
+![The skill library](docs/images/skills.webp)
+
+### And also
+
+- **Your own agent.** Codex, Claude Code or Antigravity with the subscription you already have, or an OpenRouter key with a spending limit per video.
+- **Free voices.** English and Vietnamese voices that run on your computer. ElevenLabs works too, with your key.
+- **Screen recording.** Record a window or the whole screen and edit it on the same timeline. macOS 14 or later.
+- **Your own voice.** Drop in a recording, and the video is built around it. Recordings are heard as Vietnamese for now.
+- **Your footage.** Cut a long video down to the part that matters, from a file or a link, or build around your own clips, photos and music. Link a folder and name it with `@`: the agent looks through it and picks. The files stay where they are, the app only reads them, and each video says which of them it used.
+- **Real maps.** A satellite globe that flies from space down to an island.
+- **Music that fits.** A composer writes a track in the mood of each video.
+- **Any shape.** 9:16, 16:9, 1:1, 4:5, 3:4 and 4:3. Make another shape of a finished video in one step.
+- **Projects** keep a style, a voice and footage for one channel or client.
+- **Export** as MP4, or as a package for Premiere, Final Cut and CapCut.
+- **MCP.** Plug in your own tools, such as a search service or something that runs on your machine.
+
+![A library of videos made with TakeWorks](docs/images/library.webp)
+
+## What you need
+
+| | |
+|---|---|
+| **Computer** | A Mac with an Apple chip and macOS 13.4 or later, or 64-bit Windows |
+| **An agent** | Codex, Claude Code or Antigravity, signed in, or an OpenRouter key. Not needed to edit by hand |
+| **Disk space** | 1.6 GB for the model that checks the speech, 348 MB for the English voice, 550 MB for the Vietnamese one. You download them from the app, once |
+
+On a computer without a fast graphics chip, checking the Vietnamese voice is slow: several minutes for a short video.
+
+## Make your first video
+
+1. [Install TakeWorks](https://takeworks.app/download), then open it and pick your agent. The app tells you if it still has to be installed or signed in.
+2. Press **Install** next to a voice.
+3. Type an idea, such as `Why cats push things off tables`, and press **Start**.
+4. Watch the result, then ask for changes: `make the captions bigger`, `shorter ending`.
+5. Press **Export MP4** and choose where to save the MP4.
+
+To set the look, add a skill: `#Chalkboard why the sky is blue`. To cut a video, paste its link and say which part you want. Only post videos you have the right to use.
+
+## Build from source
+
+You need [Rust](https://rustup.rs), [Bun](https://bun.sh) and `ffmpeg`.
+
+```sh
+git clone https://github.com/takeworks/takeworks.git && cd takeworks
+cd apps/ui && bun install && bun run build && cd ../..
+cargo build --workspace && cargo run -p takeworks
 ```
 
-## Install
+Run the tests with `cargo test --workspace`. To make an installer, see [docs/packaging.md](docs/packaging.md) for macOS and [docs/packaging-windows.md](docs/packaging-windows.md) for Windows.
 
-```bash
-git clone https://github.com/howznguyen/shorts-kit.git
-cd shorts-kit
-bun install
-```
+## Where things are
 
-For ElevenLabs, copy `.env.example` to `.env` and set `ELEVENLABS_API_KEY`.
+| Folder | What it holds |
+|---|---|
+| [`apps/desktop`](apps/desktop) | The app: window, local web server, MCP |
+| [`apps/ui`](apps/ui) | The interface, in React |
+| [`crates`](crates) | One Rust library per job: agents, sources, frames, sound, media, library, settings |
+| [`skills`](skills) | Built-in skills, one folder each. [How to write one](docs/skills.md) |
+| [`assets`](assets) | Fonts, page scripts, drawing kits and sounds |
 
-For VieNeu (Vietnamese), install it once into a local Python env (needs [uv](https://docs.astral.sh/uv/)):
+[docs/architecture.md](docs/architecture.md) explains how they fit together. Pages move with our own small library, [`motion.js`](assets/page/motion.js).
 
-```bash
-uv venv --python 3.12 .venv-vieneu
-uv pip install --python .venv-vieneu/bin/python vieneu
-.venv-vieneu/bin/python scripts/lib/engines/vieneu_bridge.py --voices   # downloads the model (~600 MB), lists voices
-```
+## Contributing
 
-Then in `narration.json`: `"voice": {"engine": "vieneu", "voice": "Thiện Minh"}`. `voice`
-is a preset name or the path to a 3–8 s `.wav` to clone (only a voice you have the
-right to use).
+The [changelog](https://takeworks.app/changelog) lists what is new in each version. Read [CONTRIBUTING.md](CONTRIBUTING.md) before you send a change, and [SECURITY.md](SECURITY.md) to report a security problem. Questions and ideas are welcome on [Discord](https://takeworks.app/link/discord).
 
-To use your own recording instead of TTS, install whisper.cpp and download the model once (1.6 GB):
+## Privacy
 
-```bash
-brew install whisper-cpp     # macOS; on Linux or Windows build it from github.com/ggml-org/whisper.cpp
-mkdir -p .cache/whisper && curl -L -o .cache/whisper/ggml-large-v3-turbo.bin \
-  https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo.bin
-```
+Videos, projects and settings stay on your computer. What you ask for goes to the agent you chose, and web research goes to the sites it reads. You need no account, only to share a skill. While it is open, the app gets the list of shared skills from account.takeworks.app every hour, and sends nothing about you with it. Once an hour, while you use it or it makes a video, it tells takeworks.app its version and whether this is a Mac or a PC, so the developer can see how many people use it. The site also sees when and from roughly which city that comes, and only keeps totals. You can turn this off on the first screen or under Settings, About. It asks GitHub whether there is a newer version.
 
-## Check that it works
+## Star history
 
-Build the example video ("Why is the sky blue?", about 43 s) from start to finish. On
-macOS this needs no key and no network except for fonts:
+<a href="https://star-history.com/#takeworks/takeworks&Date">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=takeworks/takeworks&type=Date&theme=dark">
+    <img src="https://api.star-history.com/svg?repos=takeworks/takeworks&type=Date" alt="A chart of the GitHub stars of TakeWorks over time" width="640">
+  </picture>
+</a>
 
-```bash
-bun run tts example        # voice + word timestamps
-bun run lint example       # machine checks: 0 errors expected
-bun run render example     # out/example/example.mp4
-bun run cover example      # out/example/example-cover.png
-bun run normalize example  # loudness to -13 LUFS
-bun run encode example     # out/example/example-upload.mp4, ready to upload
-bun run preview            # open http://127.0.0.1:7788
-```
+## License
 
-On Linux or Windows there is no `say`: set `"engine": "edge"` (or `"elevenlabs"`) in
-`src/videos/example/narration.json` first.
+The code is licensed under the [GNU Affero General Public License v3.0](LICENSE). You can use, change, share and sell it. If you share a modified version, or let people use one over a network, you must offer them its source under the same license.
 
-## Make your own channel
-
-Open your agent in the repo and say:
-
-> set up the kit for my channel
-
-`sk-improve` asks about your niche, language, platform, voice, tone and video length,
-then edits `SOUL.md` and `docs/soul/thresholds.json` to match, and logs every change.
-
-Then:
-
-> make a video about <your topic>
-
-`sk-pipeline` takes it from there. It tells you where it is and what it needs from you:
-mostly approving the script, listening to the voice, and looking at stills.
-
-Already have a recording? Say:
-
-> make a video from ~/Movies/take.mov
-
-The agent runs `bun run from` (a `talking-head` video, or a voice-only one for an audio file;
-several clips or a folder work too), and asks you what you actually said wherever Whisper was unsure. Expect
-that: on a real take it misheard a phrase as a number and dropped whole words.
-
-## Commands
-
-| Command | What it does |
-| --- | --- |
-| `bun run new <id> --flow <A..T>` | scaffold `src/videos/<id>/` from a flow's beats |
-| `bun run dev <id>` | Remotion Studio for that video |
-| `bun run tts <id> [--force]` | synthesise the whole script, write the audio and `voice.json` |
-| `bun run from <file\|dir>...` | "here is my video, edit it": scaffold, transcribe every clip, cut, storyboard stub, and the questions only the speaker can answer |
-| `bun run ingest <id> <file>` | recorded voice instead of TTS (a filmed take or a voice recording): Whisper transcript and proposed cuts |
-| `bun run cut <id>` | apply the reviewed `cuts.json`: the voice track (and the cut video for `talking-head`), `voice.json` |
-| `bun run storyboard <id> [--init\|--sync]` | the shot list after the voice: scaffold it, print each shot with its time and what to fix; `--sync` re-pins shots to their lines after the words change |
-| `bun run lint <id>` | style, facts, length and timing checks from `thresholds.json` |
-| `bun run facts` | validate the fact ledger |
-| `bun run still <id> --frame=N [--safe]` | one frame to `out/<id>/`, with the safe-zone overlay if `--safe` |
-| `bun run render <id>` | `out/<id>/<id>.mp4` |
-| `bun run cover <id>` | `out/<id>/<id>-cover.png` and `.jpg` |
-| `bun run normalize <id>` | loudness to target, `out/<id>/<id>-loud.mp4` |
-| `bun run encode <id>` | yuv420p, BT.709, 48 kHz, faststart: `out/<id>/<id>-upload.mp4` |
-| `bun run export <id> [--comp=X]` | the video as layers for an editor: picture, captions on transparency, voice/music/sfx stems, subtitles, and an FCPXML timeline with scene markers for DaVinci Resolve or Final Cut Pro |
-| `bun run preview [--lan]` | local dashboard; `--lan` adds a token so a phone on your Wi-Fi can open it |
-| `bun run satellite <id>` | satellite mosaics for the shots in `src/videos/<id>/map.json` (EOX, CC BY 4.0) |
-| `bun run geo <id>` | coastlines, borders and rivers for the same area (Natural Earth) |
-| `bun run beats <file>` | measure a music track's beat grid for a promo (bpm, first beat) |
-| `bun run voice <id>` | a promo's few spoken lines, one request each, with word times |
-| `bun run capture <id> <url> --name <n>` | real pixels of a real page (`--mobile`, `--full`, `--select`, `--type`, `--hide`) |
-| `bun run css <id> [--dir <folder>]` | build the Tailwind stylesheet for real components copied into a video |
-| `bun run model <name>` | a procedural 3D model with Blender, headless, to `public/models/gen/` |
-| `bun run check` | import boundaries and type check |
-| `bun run dev gallery` | browse every shared component |
-
-## Layout
-
-```
-SOUL.md                 your channel's rules (start here)
-AGENTS.md, CLAUDE.md    agent entrypoint: invoke sk-pipeline first
-.claude/skills/         sk-pipeline, sk-promo, sk-brief, sk-facts, sk-narration,
-                        sk-style, sk-scene, sk-render, sk-handoff, sk-improve
-docs/soul/              one file per rule section, plus thresholds.json
-docs/flows/             20 storytelling flows
-docs/visuals/           visual types
-docs/promo/             promo rules, aesthetics, sound, real UI components
-docs/shots/             the shot library (motion and sound cards)
-docs/facts/             the fact ledger
-docs/lessons/           why videos get zero views; how to measure your niche's style
-briefs/                 one brief per video
-src/shared/             the Remotion library, grouped by kind
-src/videos/<id>/        one video: its own entry, narration.json, voice.json (or promo.json)
-src/demo/               reference code the shot cards link to (not built)
-scripts/                every command above
-public/sfx/             CC0 sound effects
-out/<id>/               hand-off files (not committed)
-```
-
-Each video has its own Remotion entry, so a broken video never breaks another one, and
-`bun run check` stops a video from importing another video.
-
-## What you still do yourself
-
-- Pick the topic. Topic choice moves views more than anything in this kit.
-- Approve the script, listen to the voice once end to end, and approve the storyboard.
-- Look at the stills and the render. The agent catches layout bugs, not dull videos.
-- Upload, set the cover, and paste the pinned comment (it carries the credits).
-- After posting, give your agent the numbers so `sk-improve` can adjust your rules.
-
-## Community
-
-Made a video with the kit, stuck on a step, or want a second pair of eyes on a script
-before you post? Come say hi:
-
-- **Discord:** [discord.knowns.dev](https://discord.knowns.dev): questions, show-and-tell, feedback on drafts
-- **Facebook:** [Agentic Coding Vietnam](https://www.facebook.com/groups/agentic.coding.vietnam): cộng đồng tiếng Việt, khoe video và hỏi đáp
-
-Bugs and feature requests go in [GitHub issues](https://github.com/howznguyen/shorts-kit/issues).
-
-## Licences
-
-The kit is MIT. The sound effects are CC0, generated by the kit. Map data: satellite imagery from EOX Sentinel-2 cloudless (CC BY 4.0, fetched by `bun run satellite`, attribution required), vectors from Natural Earth (public domain), the globe texture from NASA Blue Marble (public domain). The gallery ships four small EOX mosaics of the Mekong Delta and Saigon in `public/img/gallery/`. Fonts come from Google
-Fonts (Inter, SIL Open Font License). GSAP is a dependency under Webflow's free
-[Standard "No Charge" licence](https://gsap.com/community/standard-license/), not MIT. The preview UI is built from
-[Knowns UI](https://ui.knowns.dev) components (MIT), copied into `scripts/preview/kn/`. No music is included: see
-`public/music/README.md` before you add any.
-
-Images in `docs/assets/` (README only, not part of the kit): the animated cover (`cover.webp`) plays the kit's
-own renders (the example short, a Knowns launch film and feed ad, a MacGrove promo, the 3D gallery), silent;
-the animated gallery (`gallery.webp`) is `bun run dev gallery` with its labels off; the shot library
-(`shots.webp`) plays the cards' demos from `src/demo/`; the still covers are from the
-author's own channel. Satellite imagery in three of them: EOxCloudless
-https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel
-data 2016), released under the Creative Commons Attribution 4.0 International License.
-The Backrooms photo (2002) is from Wikimedia Commons, "Copyrighted free use".
-
-## Author
-
-Made by [howznguyen](https://howznguyen.dev) · [github.com/howznguyen](https://github.com/howznguyen)
+The TakeWorks name and logo are not covered: see [TRADEMARK.md](TRADEMARK.md). Fonts, sounds, pictures and other people's code keep their own licenses: see [THIRD_PARTY.md](THIRD_PARTY.md).

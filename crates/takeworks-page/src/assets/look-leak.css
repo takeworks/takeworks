@@ -1,0 +1,7 @@
+#tw-footage{filter:contrast(1.1) saturate(.82) sepia(.2) brightness(.94)}.fx{position:absolute;inset:0;pointer-events:none}
+.fx.vignette{background:radial-gradient(ellipse at 50% 44%,transparent 42%,rgb(12 6 2/.78) 100%)}.fx.leak{inset:-20%;mix-blend-mode:screen;background:radial-gradient(ellipse 34% 62% at 12% 30%,rgb(255 120 30/.85),transparent 70%),radial-gradient(ellipse 26% 48% at 92% 72%,rgb(255 70 40/.6),transparent 72%)}
+.fx.grain{opacity:.2;mix-blend-mode:overlay;background:$(grain) 0 0/@(320)px}
+.lk{transform:rotate(-3deg)}.lk .t{font-family:Hand;color:#FFF1D6;line-height:1.05;text-align:$(align);text-shadow:0 2px @(14)px rgb(0 0 0/.65)}.lk.title .t{font-size:@(136)px;text-wrap:balance}.lk.key .t{font-size:@(186)px;color:#FFD08A}
+.lk svg{display:block;width:@(520)px;height:@(34)px;margin:@(4)px $(side) 0;overflow:visible}.lk path{fill:none;stroke:#F29A1F;stroke-width:9;stroke-linecap:round}
+.cap{font-family:Anton;font-weight:400;text-transform:uppercase;letter-spacing:.025em;font-size:$(caption)px;line-height:1.24;text-shadow:none;filter:drop-shadow(0 3px 5px rgb(0 0 0/.75))}
+.cap .tw-word{color:transparent;background:$(worn) 0 0/@(210)px,#FFEFD2;-webkit-background-clip:text;background-clip:text}

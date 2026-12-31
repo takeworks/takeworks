@@ -1,0 +1,660 @@
+{
+ "plans": {
+  "words": [
+   [
+    "Tea",
+    10.0,
+    10.3,
+    0
+   ],
+   [
+    "was",
+    10.3,
+    10.5,
+    0
+   ],
+   [
+    "found",
+    10.5,
+    10.9,
+    0
+   ],
+   [
+    "by",
+    10.9,
+    11.0,
+    0
+   ],
+   [
+    "accident.",
+    11.0,
+    11.6,
+    0
+   ],
+   [
+    "Um,",
+    12.0,
+    12.2,
+    0
+   ],
+   [
+    "Then",
+    13.0,
+    13.3,
+    0
+   ],
+   [
+    "people",
+    13.3,
+    13.7,
+    0
+   ],
+   [
+    "drank",
+    13.7,
+    14.0,
+    0
+   ],
+   [
+    "it.",
+    14.0,
+    14.3,
+    0
+   ],
+   [
+    "Later",
+    60.0,
+    60.4,
+    1
+   ],
+   [
+    "cups.",
+    60.4,
+    60.9,
+    1
+   ]
+  ],
+  "cases": [
+   {
+    "answer": {
+     "name": "Tea",
+     "scenes": [
+      {
+       "name": "Start",
+       "number": "2",
+       "subheading": "S",
+       "sentence": [
+        {
+         "started": 0,
+         "until": 4,
+         "wording": "Tea was found by accident."
+        },
+        {
+         "started": 6,
+         "until": 9,
+         "wording": "Then  people drank it.",
+         "skip": [
+          [
+           13.0,
+           13.2
+          ],
+          [
+           "x",
+           1
+          ],
+          [
+           14.29,
+           14.3
+          ]
+         ]
+        }
+       ]
+      }
+     ],
+     "stuck": [
+      {
+       "o": 7,
+       "wording": "1. People"
+      },
+      {
+       "o": 5,
+       "wording": "no"
+      }
+     ],
+     "key_words": [
+      "accident",
+      3,
+      " "
+     ],
+     "caption_size": 9
+    },
+    "plan": {
+     "name": "Tea",
+     "scenes": [
+      {
+       "name": "Start",
+       "number": 2,
+       "subheading": "S",
+       "sentence": [
+        {
+         "started": 0,
+         "until": 4,
+         "wording": "Tea was found by accident."
+        },
+        {
+         "started": 6,
+         "until": 9,
+         "wording": "Then people drank it.",
+         "skip": [
+          [
+           13.0,
+           13.2
+          ]
+         ]
+        }
+       ]
+      }
+     ],
+     "stuck": [
+      {
+       "o": 7,
+       "wording": "People"
+      }
+     ],
+     "key_words": [
+      "accident"
+     ],
+     "show_captions": true,
+     "caption_size": 1.5
+    },
+    "errors": 1
+   },
+   {
+    "answer": {
+     "scenes": [
+      {
+       "sentence": [
+        {
+         "started": 0,
+         "until": 4,
+         "wording": "Coffee grows on tall mountains"
+        },
+        {
+         "started": 9,
+         "until": 6,
+         "wording": "back"
+        },
+        {
+         "started": 8,
+         "until": 11,
+         "wording": "drank it. Later cups."
+        },
+        {
+         "started": 1
+        }
+       ]
+      }
+     ],
+     "caption_size": "x",
+     "show_captions": false
+    },
+    "plan": {
+     "name": "",
+     "scenes": [],
+     "stuck": [],
+     "key_words": [],
+     "show_captions": false,
+     "caption_size": 1
+    },
+    "errors": 5
+   },
+   {
+    "answer": {
+     "scenes": []
+    },
+    "plan": {
+     "name": "",
+     "scenes": [],
+     "stuck": [],
+     "key_words": [],
+     "show_captions": true,
+     "caption_size": 1.0
+    },
+    "errors": 1
+   }
+  ]
+ },
+ "cut": {
+  "voiced": [
+   [
+    0.5,
+    2.0
+   ],
+   [
+    2.6,
+    4.0
+   ],
+   [
+    5.5,
+    7.5
+   ],
+   [
+    8.0,
+    9.4
+   ]
+  ],
+  "seconds": 10,
+  "words": [
+   [
+    "Tea",
+    100.5,
+    100.9,
+    0
+   ],
+   [
+    "was",
+    100.9,
+    101.2,
+    0
+   ],
+   [
+    "found",
+    101.2,
+    102.0,
+    0
+   ],
+   [
+    "by",
+    102.6,
+    103.0,
+    0
+   ],
+   [
+    "accident.",
+    103.0,
+    104.0,
+    0
+   ],
+   [
+    "um",
+    104.3,
+    104.5,
+    0
+   ],
+   [
+    "Then",
+    105.5,
+    106.0,
+    0
+   ],
+   [
+    "people",
+    106.0,
+    106.8,
+    0
+   ],
+   [
+    "drank",
+    106.8,
+    107.5,
+    0
+   ],
+   [
+    "it.",
+    108.0,
+    109.4,
+    0
+   ]
+  ],
+  "region": [
+   {
+    "a": 100,
+    "b": 110,
+    "offset": 98.4
+   }
+  ],
+  "narration": {
+   "scenes": [
+    {
+     "name": "A",
+     "number": 0,
+     "subheading": "",
+     "sentence": [
+      {
+       "started": 0,
+       "until": 4,
+       "wording": "Tea was found by accident."
+      }
+     ]
+    },
+    {
+     "name": "B",
+     "number": 1,
+     "subheading": "Two",
+     "sentence": [
+      {
+       "started": 6,
+       "until": 9,
+       "wording": "Then the people drank it.",
+       "skip": [
+        [
+         107.6,
+         107.9
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "stuck": [
+    {
+     "o": 7,
+     "wording": "People"
+    }
+   ],
+   "show_captions": true,
+   "caption_size": 1
+  },
+  "pieces": [
+   {
+    "region": 0,
+    "k": 6,
+    "n": 115,
+    "g": 0
+   },
+   {
+    "region": 0,
+    "k": 156,
+    "n": 72,
+    "g": 115
+   },
+   {
+    "region": 0,
+    "k": 237,
+    "n": 46,
+    "g": 187
+   }
+  ],
+  "duration": 8.267,
+  "sentences": [
+   {
+    "text": "Tea was found by accident.",
+    "start": 0.3,
+    "end": 3.8,
+    "words": [
+     0.3,
+     0.7,
+     1.0,
+     2.4,
+     2.8
+    ]
+   },
+   {
+    "text": "Then the people drank it.",
+    "start": 4.13,
+    "end": 7.73,
+    "words": [
+     4.13,
+     4.38,
+     4.63,
+     5.43,
+     6.33
+    ]
+   }
+  ],
+  "end_mark": [
+   4.63
+  ],
+  "pauses": [
+   [
+    104.03,
+    105.47
+   ]
+  ]
+ },
+ "settle": {
+  "loud": [
+   [
+    40,
+    60,
+    0.02
+   ],
+   [
+    300,
+    700,
+    0.3
+   ]
+  ],
+  "before": [
+   [
+    "So",
+    0.5,
+    2.9,
+    0
+   ],
+   [
+    "then",
+    3.2,
+    3.3,
+    0
+   ],
+   [
+    "he",
+    3.6,
+    3.9,
+    0
+   ],
+   [
+    "left",
+    4.0,
+    4.4,
+    0
+   ]
+  ],
+  "after": [
+   [
+    "So",
+    3.0,
+    3.2,
+    0
+   ],
+   [
+    "then",
+    3.2,
+    3.3,
+    0
+   ],
+   [
+    "he",
+    3.6,
+    3.9,
+    0
+   ],
+   [
+    "left",
+    4.0,
+    4.4,
+    0
+   ]
+  ]
+ },
+ "recording": {
+  "voiced": [
+   [
+    0.6,
+    2.2
+   ],
+   [
+    3.4,
+    5.0
+   ],
+   [
+    6.4,
+    8.0
+   ]
+  ],
+  "seconds": 9,
+  "words": [
+   [
+    "Trà",
+    0.6,
+    1.0
+   ],
+   [
+    "có",
+    1.0,
+    1.4
+   ],
+   [
+    "từ",
+    1.4,
+    2.2
+   ],
+   [
+    "ờ",
+    3.4,
+    3.6
+   ],
+   [
+    "Trung",
+    3.6,
+    4.2
+   ],
+   [
+    "Quốc",
+    4.2,
+    5.0
+   ],
+   [
+    "Hết",
+    6.4,
+    7.0
+   ],
+   [
+    "rồi",
+    7.0,
+    8.0
+   ]
+  ],
+  "passage": [
+   [
+    0,
+    2
+   ],
+   [
+    6,
+    7
+   ]
+  ],
+  "script": [
+   "Trà có từ lâu.",
+   "Hết rồi."
+  ],
+  "duration": 5.01,
+  "samples": 240480,
+  "sentences": [
+   {
+    "text": "Trà có từ lâu.",
+    "start": 0.36,
+    "end": 1.97,
+    "words": [
+     0.36,
+     0.76,
+     1.16,
+     1.56
+    ]
+   },
+   {
+    "text": "Hết rồi.",
+    "start": 2.27,
+    "end": 4.11,
+    "words": [
+     2.27,
+     2.87
+    ]
+   }
+  ]
+ },
+ "clock": [
+  [
+   0,
+   "0:00"
+  ],
+  [
+   65,
+   "1:05"
+  ],
+  [
+   3725.9,
+   "1:02:05"
+  ]
+ ],
+ "seconds": [
+  [
+   "48:00",
+   2880.0
+  ],
+  [
+   "1:02:03",
+   3723.0
+  ],
+  [
+   "12.5",
+   12.5
+  ]
+ ],
+ "lines": {
+  "words": [
+   [
+    0.0,
+    "w0"
+   ],
+   [
+    1.5,
+    "w1"
+   ],
+   [
+    3.0,
+    "w2"
+   ],
+   [
+    4.5,
+    "w3"
+   ],
+   [
+    6.0,
+    "w4"
+   ],
+   [
+    7.5,
+    "w5"
+   ],
+   [
+    15.0,
+    "w6"
+   ],
+   [
+    16.5,
+    "w7"
+   ],
+   [
+    18.0,
+    "w8"
+   ]
+  ],
+  "lines": [
+   [
+    0.0,
+    "w0 w1 w2 w3"
+   ],
+   [
+    6.0,
+    "w4 w5"
+   ],
+   [
+    15.0,
+    "w6 w7 w8"
+   ]
+  ]
+ }
+}

@@ -1,0 +1,26 @@
+[package]
+name = "takeworks-media"
+description = "Prepares photos and footage for a video, fits a filmed cut into another frame, and writes the package for other editors"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+image = { workspace = true, features = ["gif", "webp"] }
+percent-encoding = "2"
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+takeworks-cut.workspace = true
+takeworks-faces.workspace = true
+takeworks-library.workspace = true
+takeworks-programs.workspace = true
+takeworks-sound.workspace = true
+takeworks-video.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

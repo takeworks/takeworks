@@ -1,0 +1,99 @@
+{
+ "id": "v-promo",
+ "name": "Pot",
+ "idea": "A launch video for the pot at https://example.com",
+ "created": 1.0,
+ "messages": [],
+ "templates": [],
+ "script": [
+  "Tea was found by accident, or so people say.",
+  "A leaf fell into hot water — and the smell filled the room.",
+  "Nineteen fifty-eight changed everything!",
+  "Now two thousand five hundred cups are poured every minute."
+ ],
+ "language": "en",
+ "duration": 15.0,
+ "sentences": [
+  {
+   "text": "Tea was found by accident, or so people say.",
+   "start": 0.2,
+   "end": 2.43,
+   "words": [
+    0.2,
+    0.51,
+    0.82,
+    1.13,
+    1.25,
+    1.56,
+    1.69,
+    1.81,
+    2.12
+   ]
+  },
+  {
+   "text": "A leaf fell into hot water — and the smell filled the room.",
+   "start": 2.73,
+   "end": 6.27,
+   "words": [
+    2.73,
+    2.86,
+    3.17,
+    3.48,
+    3.79,
+    4.1,
+    4.41,
+    4.72,
+    5.03,
+    5.34,
+    5.65,
+    5.96
+   ]
+  },
+  {
+   "text": "Nineteen fifty-eight changed everything!",
+   "start": 6.57,
+   "end": 7.81,
+   "words": [
+    6.57,
+    6.88,
+    7.19,
+    7.5
+   ]
+  },
+  {
+   "text": "Now two thousand five hundred cups are poured every minute.",
+   "start": 8.11,
+   "end": 11.21,
+   "words": [
+    8.11,
+    8.42,
+    8.73,
+    9.04,
+    9.35,
+    9.66,
+    9.97,
+    10.28,
+    10.59,
+    10.9
+   ]
+  }
+ ],
+ "pictures": [
+  {
+   "f": "pictures/pot.jpg",
+   "w": 800,
+   "h": 600,
+   "name": "pot.jpg"
+  }
+ ],
+ "footage": [
+  {
+   "kind": "image",
+   "clip": "steam"
+  },
+  {
+   "kind": "video",
+   "clip": "pour"
+  }
+ ]
+}

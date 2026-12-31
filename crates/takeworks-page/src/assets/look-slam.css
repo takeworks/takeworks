@@ -1,0 +1,4 @@
+.lk.title .t{font-family:Anton;text-transform:uppercase;font-size:@(150)px;line-height:1.08;text-align:$(align);text-shadow:0 @(5)px 0 rgb(0 0 0/.55),0 0 @(26)px rgb(0 0 0/.5);text-wrap:balance}
+.lk.key{inset:0;width:auto;display:grid;place-items:center;background:#F8B91A;color:#1B1A19;overflow:hidden;z-index:40}.lk.key.odd{background:#1B1A19;color:#F7EFE2}
+.lk.key .t{font-family:Anton;text-transform:uppercase;font-size:@(300)px;line-height:1.12;text-align:center;white-space:nowrap}
+.cap{font-family:Anton;font-weight:400;text-transform:uppercase;font-size:$(caption)px;line-height:1.1;text-shadow:0 @(5)px 0 rgb(0 0 0/.6),0 0 @(24)px rgb(0 0 0/.55)}.cap .tw-words{display:inline-block}

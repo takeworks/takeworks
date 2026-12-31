@@ -1,0 +1,47 @@
+[package]
+name = "takeworks-pipeline"
+description = "Makes videos and templates: decides what comes next and lets the agents and tools do it"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+futures-util.workspace = true
+image.workspace = true
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha1 = "0.10"
+sha2.workspace = true
+takeworks-agent.workspace = true
+takeworks-beat.workspace = true
+takeworks-clips.workspace = true
+takeworks-cut.workspace = true
+takeworks-cutout.workspace = true
+takeworks-faces.workspace = true
+takeworks-library.workspace = true
+takeworks-media.workspace = true
+takeworks-narration.workspace = true
+takeworks-page.workspace = true
+takeworks-programs.workspace = true
+takeworks-prompts.workspace = true
+takeworks-settings.workspace = true
+takeworks-sound.workspace = true
+takeworks-sources.workspace = true
+takeworks-speech.workspace = true
+takeworks-text.workspace = true
+takeworks-timeline.workspace = true
+takeworks-video.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+unicode-normalization.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+reqwest.workspace = true
+
+[lints]
+workspace = true

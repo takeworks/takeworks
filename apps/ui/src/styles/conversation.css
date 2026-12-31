@@ -1,0 +1,28 @@
+/* Message box, reply frame and agent questions. Buttons, menus, prompts and choice cards belong to Knowns UI; here we only arrange layout and adjust colors. */
+.cmp,.start .ask{border-radius:16px;container-type:inline-size;transition:box-shadow var(--normal) var(--ease),scale var(--slide) var(--glide)}
+.ask:has(textarea:focus-visible){box-shadow:0 0 0 1px color-mix(in srgb,var(--mfg) 70%,transparent),0 0 0 4px color-mix(in srgb,var(--mfg) 14%,transparent),0 8px 24px -12px rgb(0 0 0/.12)}.ask::after{content:none}
+.ask .row{flex-wrap:nowrap;gap:4px;padding:4px 8px 8px}.ask .row .ic{width:16px;height:16px}.spacer_{flex:1}.hashSign_{font:500 15px/1 BVN}
+.ask .roundBtn_{border-radius:99px}.nm_{min-width:0;flex-shrink:1!important}.nm_>span{min-width:0}
+.nmc_{display:flex;align-items:center;gap:6px;min-width:0}.nmc_>span:not(.brandIcon_){overflow:hidden;text-overflow:ellipsis;max-width:150px;color:color-mix(in srgb,var(--fg) 85%,transparent)}.nmc_ i{font-style:normal;color:var(--mfg)}.ask .row .nmc_ .ic{width:12px;height:12px;opacity:.6}.nmc_ .brandIcon_,[role=menu] .brandIcon_{width:14px;height:14px;background:none;box-shadow:none;border-radius:0;flex:none;display:grid;place-items:center}.nmc_ .brandIcon_ svg,[role=menu] .brandIcon_ svg{width:14px;height:14px}
+/* Not enough room for every label: the microphone keeps its icon and tooltip only. */
+
+@container(max-width:400px){.nmc_>span:not(.brandIcon_){max-width:88px}.nmc_ i{display:none}}
+/* The send button always stays inside. A narrow box keeps the red ring and the agent's logo, their words are in the tooltips. */
+.ask .row>*{flex-shrink:0}
+@container(max-width:460px){.ask .row .nhc_ em{display:none}}
+@container(max-width:380px){.ask .row .nmc_>span:not(.brandIcon_){display:none}.ask .row{gap:2px}}
+/* reply frame */
+.tl_{position:relative;display:grid;grid-template-columns:minmax(0,1fr);gap:8px;font-size:14px;line-height:22px;overflow-wrap:anywhere}
+.tl_>header{display:flex;align-items:center;gap:8px;font-size:13px;line-height:20px}.tl_>header b{font-weight:500}.tl_>header .brandIcon_{width:20px;height:20px;border-radius:6px;background:var(--raised);box-shadow:0 0 0 1px var(--line);display:grid;place-items:center;flex:none}.tl_>header .brandIcon_ svg{width:12px;height:12px}
+.tlc_{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;max-width:94%}.tlc_ p{white-space:pre-wrap}.tlc_ :is(ul,ol){display:grid;gap:5px;padding-left:20px}.tlc_ ul{list-style:disc}.tlc_ ol{list-style:decimal}.tlc_ li::marker{color:var(--mfg)}.tlc_ code{font:12.5px/1.5 var(--mono);background:var(--soft);border-radius:5px;padding:1px 5px}
+.showMore_{justify-self:start}.copyReply_{position:absolute!important;top:-2px;right:0;opacity:0;transition:opacity var(--fast) var(--ease)}.copyReply_ .ic{width:14px;height:14px}.tl_:is(:hover,:focus-within) .copyReply_{opacity:1}@media(hover:none){.copyReply_{opacity:.7}}
+/* agent work: the done mark uses the text color, no green */
+.stepTrail_ .ic{width:13px;height:13px}.stepTrail_ [class*=text-emerald]{color:var(--mfg)}.stepTrail_ b{font-weight:500}
+/* question */
+.replyBox_{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;border-radius:16px;padding:14px;background:var(--raised);box-shadow:0 0 0 1px var(--line);transition:box-shadow var(--normal) var(--ease)}.tlc_:has(.replyBox_){max-width:none}
+.replyBox_[data-dragging]{box-shadow:0 0 0 1px color-mix(in srgb,var(--mfg) 60%,transparent),0 10px 28px -18px rgb(0 0 0/.35)}
+.replyBox_>div{border:0;padding:0;background:none;box-shadow:none;border-radius:0}.replyBox_ p:first-child{font-size:14px;line-height:22px;font-weight:500}.replyBox_ small{font-size:12.5px;line-height:18px;color:var(--mfg)}
+.replyBox_ footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.replyBox_ footer small{flex:1;min-width:150px}
+.studio .tl_{font-size:13px;line-height:20px}
+/* The first screen has two more buttons in its row, so a narrow box keeps only the logo of the model. */
+@container(max-width:380px){.start .nmc_>span:not(.brandIcon_){display:none}.start .ask .row{gap:0}}

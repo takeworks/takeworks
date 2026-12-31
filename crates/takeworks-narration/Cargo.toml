@@ -1,0 +1,28 @@
+[package]
+name = "takeworks-narration"
+description = "Records the sentences of a video: the voices, their installs, and choosing the clearest take"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+base64 = "0.22"
+futures-util = { workspace = true, features = ["std"] }
+reqwest = { workspace = true, features = ["json", "query", "rustls"] }
+serde.workspace = true
+serde_json.workspace = true
+sha1 = "0.10"
+sha2.workspace = true
+takeworks-cut.workspace = true
+takeworks-programs.workspace = true
+takeworks-speech.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
+flate2.workspace = true
+
+[lints]
+workspace = true

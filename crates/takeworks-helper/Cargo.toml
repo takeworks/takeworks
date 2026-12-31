@@ -1,0 +1,18 @@
+[package]
+name = "takeworks-helper"
+description = "The small program agents start to ask the app for a photo or a tool"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

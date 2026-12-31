@@ -1,0 +1,230 @@
+{
+ "sower": {
+  "old_name": "nguoi-gieo-hat",
+  "w": 1508,
+  "h": 1900,
+  "see": "Người nông dân sải bước gieo hạt lúc trời sắp tối",
+  "fits": "làm đều đặn, làm nhiều, chưa thấy kết quả",
+  "origin": "Jean-François Millet, The Sower (1850), Museum of Fine Arts Boston",
+  "en": {
+   "see": "A farmer strides along sowing seed as dusk falls",
+   "fits": "working steadily, doing a lot, not yet seeing results"
+  }
+ },
+ "night-candle": {
+  "old_name": "nen-khuya",
+  "w": 1499,
+  "h": 1900,
+  "see": "Người ngồi một mình chống cằm trước ngọn nến",
+  "fits": "mệt, bế tắc, đêm khó ngủ, tự nhìn lại mình",
+  "origin": "Georges de La Tour, Magdalene with the Smoking Flame (c. 1640), Louvre",
+  "en": {
+   "see": "A person sits alone, chin in hand, before a candle",
+   "fits": "tired, stuck, a sleepless night, looking back at yourself"
+  }
+ },
+ "old-writer": {
+  "old_name": "ong-gia-viet",
+  "w": 1852,
+  "h": 1900,
+  "see": "Ông già râu trắng cúi viết bên bàn sách",
+  "fits": "học, tính toán, kiên trì, làm việc một mình",
+  "origin": "Caravaggio, Saint Jerome Writing (c. 1605-06), Galleria Borghese",
+  "en": {
+   "see": "An old man with a white beard bends over a desk, writing",
+   "fits": "studying, calculating, persevering, working alone"
+  }
+ },
+ "reflection": {
+  "old_name": "soi-bong",
+  "w": 1744,
+  "h": 1900,
+  "see": "Chàng trai chống tay soi bóng mình dưới nước",
+  "fits": "đối diện với chính mình, so sánh, tự nghi ngờ",
+  "origin": "Caravaggio, Narcissus (c. 1597-99), Galleria Nazionale d'Arte Antica",
+  "en": {
+   "see": "A young man leans on his hand, looking at his reflection in water",
+   "fits": "facing yourself, comparing, self-doubt"
+  }
+ },
+ "carpenter": {
+  "old_name": "tho-moc",
+  "w": 1600,
+  "h": 1900,
+  "see": "Thợ mộc già cúi làm, đứa trẻ cầm nến soi",
+  "fits": "làm nghề, tay chân, được ai đó ở bên",
+  "origin": "Georges de La Tour, Joseph the Carpenter (c. 1642), Louvre",
+  "en": {
+   "see": "An old carpenter works bent over while a child holds a candle to light it",
+   "fits": "doing a trade, manual work, having someone beside you"
+  }
+ },
+ "young-man": {
+  "old_name": "chang-trai",
+  "w": 1664,
+  "h": 1900,
+  "see": "Chàng trai áo đen đứng thẳng nhìn vào người xem",
+  "fits": "bình tĩnh, tự tin, đã khác trước",
+  "origin": "Bronzino, Portrait of a Young Man (1530s), Met",
+  "en": {
+   "see": "A young man in black stands upright, looking at the viewer",
+   "fits": "calm, confident, changed from before"
+  }
+ },
+ "wanderer": {
+  "old_name": "nguoi-tren-nui",
+  "w": 1604,
+  "h": 1900,
+  "see": "Người đứng trên mỏm đá nhìn biển sương",
+  "fits": "đi được xa, nhìn lại đường dài, phía trước còn rộng",
+  "origin": "Caspar David Friedrich, Wanderer above the Sea of Fog (1818)",
+  "en": {
+   "see": "A person stands on a rock peak looking out over a sea of fog",
+   "fits": "came a long way, looking back at the long road, still wide open ahead"
+  }
+ },
+ "sailing-out": {
+  "old_name": "ra-khoi",
+  "w": 1900,
+  "h": 1628,
+  "see": "Thuyền nhỏ nghiêng trong gió, bốn người giữ thăng bằng",
+  "fits": "tiếp tục đi, gió lớn, cùng nhau",
+  "origin": "Winslow Homer, Breezing Up (A Fair Wind) (1876)",
+  "en": {
+   "see": "A small boat tilting in the wind, four people keeping their balance",
+   "fits": "keep going, strong wind, together"
+  }
+ },
+ "moonrise": {
+  "old_name": "ngoi-cho-trang",
+  "w": 1771,
+  "h": 1680,
+  "see": "Ba người ngồi trên đá chờ trăng lên",
+  "fits": "chờ đợi, bạn bè, hy vọng",
+  "origin": "Caspar David Friedrich, Mondaufgang am Meer (1822)",
+  "en": {
+   "see": "Three people sitting on rocks waiting for the moon to rise",
+   "fits": "waiting, friends, hope"
+  }
+ },
+ "children-playing": {
+  "old_name": "tre-choi",
+  "w": 1900,
+  "h": 1033,
+  "see": "Đám trẻ chân đất nắm tay chạy trên cỏ",
+  "fits": "tuổi nhỏ, vô tư, ngã rồi đứng dậy",
+  "origin": "Winslow Homer, Snap the Whip (1872)",
+  "en": {
+   "see": "Barefoot children holding hands and running on the grass",
+   "fits": "childhood, carefree, fall down and get back up"
+  }
+ },
+ "alone-by-the-sea": {
+  "old_name": "mot-minh-truoc-bien",
+  "w": 1625,
+  "h": 1589,
+  "see": "Một người rất nhỏ đứng trước biển tối",
+  "fits": "cô đơn, việc quá lớn, thấy mình nhỏ bé",
+  "origin": "Caspar David Friedrich, Der Mönch am Meer (1810)",
+  "en": {
+   "see": "A very small person standing before a dark sea",
+   "fits": "loneliness, a task too big, feeling small"
+  }
+ },
+ "thinker": {
+  "old_name": "nguoi-nghi",
+  "w": 1900,
+  "h": 1651,
+  "see": "Người ngồi bên cửa sổ, cạnh cầu thang xoắn",
+  "fits": "suy nghĩ, chậm lại, từng bậc một",
+  "origin": "Le Philosophe en Contemplation, engraving after Rembrandt (DPLA)",
+  "en": {
+   "see": "A person sitting by a window, next to a spiral staircase",
+   "fits": "thinking, slowing down, one step at a time"
+  }
+ },
+ "stormy-wilds": {
+  "old_name": "troi-du",
+  "w": 1900,
+  "h": 1519,
+  "see": "Núi rừng hoang, mây dông đang tan",
+  "fits": "lúc khởi đầu, hỗn loạn, bình minh",
+  "origin": "Thomas Cole, The Course of Empire: The Savage State (1836)",
+  "en": {
+   "see": "Wild mountains and forest, storm clouds clearing",
+   "fits": "a beginning, chaos, dawn"
+  }
+ },
+ "meadow": {
+  "old_name": "dong-co",
+  "w": 1900,
+  "h": 1639,
+  "see": "Đồng cỏ có cây lớn và núi xa",
+  "fits": "bình yên, lớn chậm",
+  "origin": "Thomas Cole, The Course of Empire: The Arcadian or Pastoral State (1836)",
+  "en": {
+   "see": "A meadow with a big tree and distant mountains",
+   "fits": "peace, slow growth"
+  }
+ },
+ "golden-city": {
+  "old_name": "thanh-pho-ruc-ro",
+  "w": 1900,
+  "h": 1656,
+  "see": "Thành phố cổ đá trắng rực nắng",
+  "fits": "kết quả, thành công, đông vui",
+  "origin": "Thomas Cole, The Course of Empire: The Consummation of Empire (1836)",
+  "en": {
+   "see": "An ancient white stone city glowing in the sun",
+   "fits": "results, success, lively crowds"
+  }
+ },
+ "burning-city": {
+  "old_name": "sup-do",
+  "w": 1900,
+  "h": 1515,
+  "see": "Thành phố cổ cháy trong bão",
+  "fits": "mất hết, thất bại, khủng hoảng",
+  "origin": "Thomas Cole, The Course of Empire: Destruction (1836)",
+  "en": {
+   "see": "An ancient city burning in a storm",
+   "fits": "losing everything, failure, crisis"
+  }
+ },
+ "last-column": {
+  "old_name": "cot-da-con-lai",
+  "w": 1750,
+  "h": 1900,
+  "see": "Một cột đá còn đứng bên hồ lúc trăng lên",
+  "fits": "sau đổ vỡ, thứ còn lại, bắt đầu lại",
+  "origin": "Thomas Cole, The Course of Empire: Desolation (1836)",
+  "en": {
+   "see": "A single stone column still standing by a lake as the moon rises",
+   "fits": "after the collapse, what remains, starting over"
+  }
+ },
+ "moonlit-arch": {
+  "old_name": "vom-da-trang",
+  "w": 1821,
+  "h": 1900,
+  "see": "Vòm đá đổ nhìn ra trời trăng",
+  "fits": "lối ra, thời gian, chịu đựng",
+  "origin": "Franz Ludwig Catel, Das Kolosseum in einer Mondnacht (c. 1830)",
+  "en": {
+   "see": "A ruined stone arch looking out on a moonlit sky",
+   "fits": "a way out, time, endurance"
+  }
+ },
+ "falling-rocket": {
+  "old_name": "phao-hoa",
+  "w": 1609,
+  "h": 1900,
+  "see": "Pháo hoa rơi trong đêm tối",
+  "fits": "đêm, khoảnh khắc loé sáng, hy vọng nhỏ",
+  "origin": "James McNeill Whistler, Nocturne in Black and Gold – The Falling Rocket (1875)",
+  "en": {
+   "see": "Fireworks falling in the dark night",
+   "fits": "night, a flash of light, small hope"
+  }
+ }
+}

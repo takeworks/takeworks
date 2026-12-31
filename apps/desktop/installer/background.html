@@ -1,0 +1,27 @@
+<!doctype html>
+<!-- Picture behind the icons when the disk image opens. The light diagonal is the gap in the logo: the app travels along it.
+     Rendered at 660x440 and 1320x880; icon positions are in settings.py. -->
+<meta charset="utf-8">
+<style>
+  * { margin: 0; box-sizing: border-box }
+  html, body { width: 660px; height: 440px; overflow: hidden; background: #ebe4dc }
+  body { position: relative; font-family: -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased }
+  svg { position: absolute; inset: 0 }
+  h1 { position: absolute; left: 32px; top: 30px; font-size: 25px; line-height: 1.12; font-weight: 700; letter-spacing: -.022em; color: #3b1505 }
+  p { position: absolute; right: 32px; bottom: 32px; text-align: right; font-size: 13.5px; line-height: 1.4; font-weight: 500; color: #fff }
+</style>
+<svg width="660" height="440" viewBox="0 0 660 440">
+  <defs>
+    <linearGradient id="top" x1="0" y1="0" x2="1" y2=".35"><stop stop-color="#ffd23f"/><stop offset="1" stop-color="#ff8a35"/></linearGradient>
+    <linearGradient id="low" x1="0" y1="1" x2="1" y2=".2"><stop stop-color="#b81f3a"/><stop offset=".45" stop-color="#f4432c"/><stop offset="1" stop-color="#ff7a3a"/></linearGradient>
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>
+  </defs>
+  <path d="M-20 -20H680V-6.500a18 18 0 0 1-12.800 17.200L18 205.400A18 18 0 0 1-5 188Z" fill="url(#top)"/>
+  <path d="M680 460H-20V438a18 18 0 0 1 12.800-17.200L642 226a18 18 0 0 1 23 17.200Z" fill="url(#low)"/>
+  <rect x="129" y="207" width="86" height="86" rx="20" fill="#5a2208" opacity=".34" filter="url(#soft)"/>
+  <g fill="none" stroke="#f4432c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" transform="translate(330 209) rotate(-16.700)">
+    <path d="M-31-10l10 10-10 10" opacity=".28"/><path d="M-7-10l10 10-10 10" opacity=".58"/><path d="M17-10l10 10-10 10"/>
+  </g>
+</svg>
+<h1>Drag TakeWorks<br>to Applications</h1>
+<p>Then open it from Applications.</p>

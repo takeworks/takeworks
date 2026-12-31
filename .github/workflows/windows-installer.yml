@@ -1,0 +1,47 @@
+# Builds the Windows installer and keeps it as an artifact. Nothing is published from here.
+name: Windows installer
+on:
+  workflow_dispatch:
+  push:
+    branches: [windows-installer]
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+        working-directory: apps/ui
+      - run: bun run build
+        working-directory: apps/ui
+      - run: powershell -ExecutionPolicy Bypass -File scripts\package.ps1
+        env:
+          CARGO_TARGET_DIR: ${{ github.workspace }}\target
+      # installs it for real, then asks the installed app for its settings page
+      - name: Install and start it
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = Get-ChildItem target\release\bundle\nsis\*.exe | Select-Object -First 1
+          Start-Process $setup.FullName -ArgumentList '/S' -Wait
+          $app = Get-ChildItem $env:LOCALAPPDATA -Recurse -Filter takeworks.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $app) { throw 'the app is not where the installer puts it' }
+          "installed in $($app.DirectoryName)"
+          Get-ChildItem $app.DirectoryName -Recurse -Filter *.exe | ForEach-Object { "{0} {1:N1} MB" -f $_.Name, ($_.Length / 1MB) }
+          $env:PORT = '4991'; $env:TAKEWORKS_DATA = "$env:RUNNER_TEMP\data"; $env:TAKEWORKS_CONFIG = "$env:RUNNER_TEMP\config"; $env:TAKEWORKS_COUNTER = 'http://127.0.0.1:9'
+          $run = Start-Process $app.FullName -ArgumentList '--server-only' -PassThru
+          $answer = $null
+          foreach ($i in 1..30) { Start-Sleep 1; try { $answer = Invoke-WebRequest http://127.0.0.1:4991/api/settings -UseBasicParsing -TimeoutSec 10; break } catch {} }
+          if (-not $answer) { throw 'the installed app did not answer' }
+          "settings $($answer.StatusCode)"
+          "page $((Invoke-WebRequest http://127.0.0.1:4991/ -UseBasicParsing -TimeoutSec 10).StatusCode)"
+          Stop-Process -Id $run.Id -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: target/release/bundle/nsis/*.exe
+          if-no-files-found: error

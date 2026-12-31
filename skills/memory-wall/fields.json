@@ -1,0 +1,66 @@
+{
+  "fields": [
+    {
+      "key": "main_clip",
+      "label": "Main clip",
+      "label_vi": "Clip chính",
+      "type": "file",
+      "accept": ["video", "image"],
+      "required": false,
+      "help": "Optional background video or photo with a person standing in it; may include start/end seconds as {id, from, to}. Leave empty for a wall without a cut-out."
+    },
+    {
+      "key": "tiles",
+      "label": "Photos or clips",
+      "label_vi": "Ảnh hoặc clip",
+      "type": "files",
+      "accept": ["image", "video"],
+      "required": true,
+      "min_items": 6,
+      "help": "A linked folder ({folder}) or list of at least 6 photo/video file ids to display on the floating tiles."
+    },
+    {
+      "key": "title",
+      "label": "Title",
+      "label_vi": "Tiêu đề",
+      "type": "text",
+      "default": "2026",
+      "max": 32,
+      "required": false,
+      "help": "Very small title placed near the person's head, such as 2026."
+    },
+    {
+      "key": "frame",
+      "label": "Frame",
+      "label_vi": "Khung hình",
+      "type": "choice",
+      "default": "9x16",
+      "required": true,
+      "options": [
+        { "value": "9x16", "label": "Portrait (9:16)", "label_vi": "Dọc (9:16)" },
+        { "value": "16x9", "label": "Landscape (16:9)", "label_vi": "Ngang (16:9)" }
+      ],
+      "help": "Video frame shape: 9x16 portrait or 16x9 landscape."
+    },
+    {
+      "key": "length",
+      "label": "Length (seconds)",
+      "label_vi": "Độ dài (giây)",
+      "type": "seconds",
+      "default": 12,
+      "min": 10,
+      "max": 15,
+      "required": true,
+      "help": "Total video length in seconds, from 10 to 15."
+    },
+    {
+      "key": "music",
+      "label": "Music",
+      "label_vi": "Nhạc nền",
+      "type": "file",
+      "accept": ["audio"],
+      "required": false,
+      "help": "Optional song code explicitly chosen by the user. Never pick a user song on your own; leave empty to compose music automatically."
+    }
+  ]
+}

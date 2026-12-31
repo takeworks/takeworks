@@ -1,0 +1,9 @@
+Keep editing: {name}
+
+PREMIERE PRO     File > Import, choose {x}
+DAVINCI RESOLVE  File > Import > Timeline, choose {x}
+CAPCUT           Drag the files in the scenes folder onto the timeline in number order, then drag the files in the audio folder in at 0 seconds
+SUBTITLES        Import subtitles.srt. The text stays editable
+
+Each scene is a finished clip without subtitles. To change what is inside a scene, go back to TakeWorks and message the agent.
+Keep this folder together. If your editor says a file is missing, point it back to this folder.

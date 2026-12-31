@@ -1,0 +1,17 @@
+{
+ "id": "v-rain",
+ "name": "Mưa rào",
+ "idea": "mưa",
+ "created": 20.0,
+ "messages": [],
+ "templates": [],
+ "script": [
+  "Trà được tìm ra nhờ một lần tình cờ.",
+  "Một chiếc lá rơi vào nước nóng, và hương thơm tỏa khắp phòng.",
+  "Năm một nghìn chín trăm năm mươi tám, mọi thứ thay đổi!"
+ ],
+ "language": "vi",
+ "duration": 30,
+ "aspect": "16x9",
+ "use_3d": true
+}

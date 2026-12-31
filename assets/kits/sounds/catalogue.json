@@ -1,0 +1,857 @@
+[
+ {
+  "name": "fast-whoosh",
+  "old_name": "vut-nhanh",
+  "group": "chuyển động",
+  "about": "vật lướt nhanh qua màn hình, chuyển cảnh gấp",
+  "ambient": false,
+  "duration": 0.4,
+  "peak_at": 0.203,
+  "source": "synthesized for TakeWorks",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "an object whips quickly across the screen, a sharp scene cut",
+   "group": "motion"
+  }
+ },
+ {
+  "name": "slow-whoosh",
+  "old_name": "vut-cham",
+  "group": "chuyển động",
+  "about": "vật lớn lướt qua, máy quay lao tới",
+  "ambient": false,
+  "duration": 0.85,
+  "peak_at": 0.416,
+  "source": "synthesized for TakeWorks",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "a large object glides past, the camera rushes forward",
+   "group": "motion"
+  }
+ },
+ {
+  "name": "riser",
+  "old_name": "dang-len",
+  "group": "chuyển động",
+  "about": "căng dần tới đỉnh, giây t là lúc lên tới đỉnh",
+  "ambient": false,
+  "duration": 1.74,
+  "peak_at": 1.649,
+  "source": "synthesized for TakeWorks",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "tension builds to a peak, the moment it reaches the top",
+   "group": "motion"
+  }
+ },
+ {
+  "name": "power-down",
+  "old_name": "tut-xuong",
+  "group": "chuyển động",
+  "about": "hụt xuống, xẹp, tắt máy",
+  "ambient": false,
+  "duration": 1.44,
+  "peak_at": 0.02,
+  "source": "synthesized for TakeWorks",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "a drop, a deflate, a machine powering off",
+   "group": "motion"
+  }
+ },
+ {
+  "name": "spring",
+  "old_name": "rung-lo-xo",
+  "group": "chuyển động",
+  "about": "nảy, bật, rung như lò xo",
+  "ambient": false,
+  "duration": 0.91,
+  "peak_at": 0.015,
+  "source": "spring_01, gói https://opengameart.org/content/100-cc0-sfx, rubberduck",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "bouncing, springing, vibrating like a spring",
+   "group": "motion"
+  }
+ },
+ {
+  "name": "deep-boom",
+  "old_name": "tran-am",
+  "group": "va chạm",
+  "about": "trầm, nặng, lúc lộ ra điều quan trọng",
+  "ambient": false,
+  "duration": 1.9,
+  "peak_at": 0.014,
+  "source": "synthesized for TakeWorks",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "deep and heavy, when something important is revealed",
+   "group": "impact"
+  }
+ },
+ {
+  "name": "heavy-slam",
+  "old_name": "va-nang",
+  "group": "va chạm",
+  "about": "vật nặng dập xuống",
+  "ambient": false,
+  "duration": 0.39,
+  "peak_at": 0.079,
+  "source": "slam_02, gói https://opengameart.org/content/100-cc0-sfx, rubberduck",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "a heavy object slams down",
+   "group": "impact"
+  }
+ },
+ {
+  "name": "wood-knock",
+  "old_name": "va-go",
+  "group": "va chạm",
+  "about": "gỗ hoặc vật đặc chạm nhau",
+  "ambient": false,
+  "duration": 0.38,
+  "peak_at": 0.113,
+  "source": "wood_slam_03, gói https://opengameart.org/content/100-cc0-metal-and-wood-sfx, rubberduck",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "wood or solid objects knocking together",
+   "group": "impact"
+  }
+ },
+ {
+  "name": "light-tap",
+  "old_name": "go-nhe",
+  "group": "va chạm",
+  "about": "gõ nhẹ, đặt xuống bàn",
+  "ambient": false,
+  "duration": 0.25,
+  "peak_at": 0.031,
+  "source": "wood_hammer_01, gói https://opengameart.org/content/100-cc0-metal-and-wood-sfx, rubberduck",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "a light tap, setting something down on a table",
+   "group": "impact"
+  }
+ },
+ {
+  "name": "metal-slam",
+  "old_name": "va-kim-loai",
+  "group": "va chạm",
+  "about": "kim loại nặng đóng sập",
+  "ambient": false,
+  "duration": 0.33,
+  "peak_at": 0.06,
+  "source": "metal_slam_01, gói https://opengameart.org/content/100-cc0-metal-and-wood-sfx, rubberduck",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "heavy metal slamming shut",
+   "group": "impact"
+  }
+ },
+ {
+  "name": "metal-clatter",
+  "old_name": "kim-loai-roi",
+  "group": "va chạm",
+  "about": "đồ kim loại rơi loảng xoảng",
+  "ambient": false,
+  "duration": 1.33,
+  "peak_at": 0.656,
+  "source": "metal_falling_01, gói https://opengameart.org/content/100-cc0-metal-and-wood-sfx, rubberduck",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "metal objects clattering to the floor",
+   "group": "impact"
+  }
+ },
+ {
+  "name": "door-close",
+  "old_name": "dong-cua",
+  "group": "va chạm",
+  "about": "đóng cửa, đóng nắp",
+  "ambient": false,
+  "duration": 0.28,
+  "peak_at": 0.016,
+  "source": "door_close_04, gói https://opengameart.org/content/100-cc0-sfx, rubberduck",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "a door or lid closing",
+   "group": "impact"
+  }
+ },
+ {
+  "name": "glass-break",
+  "old_name": "vo-kinh",
+  "group": "va chạm",
+  "about": "kính, ly vỡ",
+  "ambient": false,
+  "duration": 0.27,
+  "peak_at": 0.017,
+  "source": "glass_05, gói https://opengameart.org/content/100-cc0-sfx, rubberduck",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "glass or a cup shattering",
+   "group": "impact"
+  }
+ },
+ {
+  "name": "glass-clink",
+  "old_name": "cham-ly",
+  "group": "va chạm",
+  "about": "ly thủy tinh chạm nhau",
+  "ambient": false,
+  "duration": 0.13,
+  "peak_at": 0.032,
+  "source": "sfx100v2_glass_01, gói https://opengameart.org/content/100-cc0-sfx-2, rubberduck",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "glasses clinking together",
+   "group": "impact"
+  }
+ },
+ {
+  "name": "dishes",
+  "old_name": "bat-dia",
+  "group": "va chạm",
+  "about": "chén đĩa lách cách",
+  "ambient": false,
+  "duration": 0.4,
+  "peak_at": 0.139,
+  "source": "dishes_02, gói https://opengameart.org/content/100-cc0-sfx, rubberduck",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "dishes clinking",
+   "group": "impact"
+  }
+ },
+ {
+  "name": "stone-drop",
+  "old_name": "da-roi",
+  "group": "đất đá",
+  "about": "một hòn đá rơi trúng",
+  "ambient": false,
+  "duration": 0.36,
+  "peak_at": 0.017,
+  "source": "sfx100v2_stones_01, gói https://opengameart.org/content/100-cc0-sfx-2, rubberduck",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "a single stone falls and hits",
+   "group": "earth and stone"
+  }
+ },
+ {
+  "name": "gravel",
+  "old_name": "da-lao-xao",
+  "group": "đất đá",
+  "about": "sỏi đá trượt, vụn ra",
+  "ambient": false,
+  "duration": 0.4,
+  "peak_at": 0.019,
+  "source": "sfx100v2_stones_03, gói https://opengameart.org/content/100-cc0-sfx-2, rubberduck",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "gravel sliding, crumbling apart",
+   "group": "earth and stone"
+  }
+ },
+ {
+  "name": "crack",
+  "old_name": "ran-nut",
+  "group": "đất đá",
+  "about": "nứt, rạn nhẹ",
+  "ambient": false,
+  "duration": 0.16,
+  "peak_at": 0.075,
+  "source": "wood_cracking_03, gói https://opengameart.org/content/100-cc0-metal-and-wood-sfx, rubberduck",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "a light crack, a slight fracture",
+   "group": "earth and stone"
+  }
+ },
+ {
+  "name": "snap",
+  "old_name": "gay-vo",
+  "group": "đất đá",
+  "about": "gãy, bể toang",
+  "ambient": false,
+  "duration": 0.37,
+  "peak_at": 0.02,
+  "source": "wood_breaking_01, gói https://opengameart.org/content/100-cc0-metal-and-wood-sfx, rubberduck",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "snapping, breaking wide open",
+   "group": "earth and stone"
+  }
+ },
+ {
+  "name": "stone-grind",
+  "old_name": "nghien-da",
+  "group": "đất đá",
+  "about": "đá miết lên đá",
+  "ambient": false,
+  "duration": 1.4,
+  "peak_at": 0.501,
+  "source": "grind_stone, gói https://opengameart.org/content/various-sound-effects, laleksic",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "stone grinding against stone",
+   "group": "earth and stone"
+  }
+ },
+ {
+  "name": "earthquake",
+  "old_name": "rung-dat",
+  "group": "đất đá",
+  "about": "đất rung ầm ì, núi lửa, động đất",
+  "ambient": true,
+  "duration": 8.0,
+  "peak_at": 0.0,
+  "source": "synthesized for TakeWorks",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "the ground rumbles, volcano, earthquake",
+   "group": "earth and stone"
+  }
+ },
+ {
+  "name": "thunder",
+  "old_name": "sam",
+  "group": "đất đá",
+  "about": "sấm rền",
+  "ambient": false,
+  "duration": 4.15,
+  "peak_at": 0.762,
+  "source": "sfx100v2_thunder_01, gói https://opengameart.org/content/100-cc0-sfx-2, rubberduck",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "rolling thunder",
+   "group": "earth and stone"
+  }
+ },
+ {
+  "name": "explosion",
+  "old_name": "no",
+  "group": "nổ",
+  "about": "nổ gọn",
+  "ambient": false,
+  "duration": 0.7,
+  "peak_at": 0.062,
+  "source": "bang_03, gói https://opengameart.org/content/25-cc0-bang-firework-sfx, rubberduck",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "a short, sharp explosion",
+   "group": "explosion"
+  }
+ },
+ {
+  "name": "big-explosion",
+  "old_name": "no-lon",
+  "group": "nổ",
+  "about": "nổ lớn, phun trào",
+  "ambient": false,
+  "duration": 0.71,
+  "peak_at": 0.06,
+  "source": "cannon_01, gói https://opengameart.org/content/25-cc0-bang-firework-sfx, rubberduck",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "a big explosion, an eruption",
+   "group": "explosion"
+  }
+ },
+ {
+  "name": "fireworks",
+  "old_name": "phao-hoa",
+  "group": "nổ",
+  "about": "pháo hoa bung",
+  "ambient": false,
+  "duration": 2.16,
+  "peak_at": 0.315,
+  "source": "fw_04, gói https://opengameart.org/content/25-cc0-bang-firework-sfx, rubberduck",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "fireworks bursting",
+   "group": "explosion"
+  }
+ },
+ {
+  "name": "match-strike",
+  "old_name": "quet-diem",
+  "group": "nổ",
+  "about": "quẹt diêm, bén lửa",
+  "ambient": false,
+  "duration": 0.92,
+  "peak_at": 0.027,
+  "source": "match, gói https://opengameart.org/content/various-sound-effects, laleksic",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "striking a match, catching fire",
+   "group": "explosion"
+  }
+ },
+ {
+  "name": "water-drop",
+  "old_name": "giot-nuoc",
+  "group": "nước",
+  "about": "một giọt rơi",
+  "ambient": false,
+  "duration": 0.08,
+  "peak_at": 0.015,
+  "source": "plop_01, gói https://opengameart.org/content/100-cc0-sfx, rubberduck",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "a single drop falling",
+   "group": "water"
+  }
+ },
+ {
+  "name": "bubbles",
+  "old_name": "bong-bong",
+  "group": "nước",
+  "about": "bong bóng nổi lên",
+  "ambient": false,
+  "duration": 0.51,
+  "peak_at": 0.092,
+  "source": "bubble_01, gói https://opengameart.org/content/40-cc0-water-splash-slime-sfx, rubberduck",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "bubbles rising",
+   "group": "water"
+  }
+ },
+ {
+  "name": "splash",
+  "old_name": "toe-nuoc",
+  "group": "nước",
+  "about": "nước tóe",
+  "ambient": false,
+  "duration": 0.56,
+  "peak_at": 0.032,
+  "source": "splash_02, gói https://opengameart.org/content/40-cc0-water-splash-slime-sfx, rubberduck",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "water splashing",
+   "group": "water"
+  }
+ },
+ {
+  "name": "fall-in-water",
+  "old_name": "roi-xuong-nuoc",
+  "group": "nước",
+  "about": "vật nặng rơi xuống nước",
+  "ambient": false,
+  "duration": 0.84,
+  "peak_at": 0.266,
+  "source": "splash_04, gói https://opengameart.org/content/40-cc0-water-splash-slime-sfx, rubberduck",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "a heavy object falling into water",
+   "group": "water"
+  }
+ },
+ {
+  "name": "stream",
+  "old_name": "nuoc-chay",
+  "group": "nước",
+  "about": "nước chảy, suối",
+  "ambient": true,
+  "duration": 5.87,
+  "peak_at": 0.0,
+  "source": "sfx100v2_loop_water_01, gói https://opengameart.org/content/100-cc0-sfx-2, rubberduck",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "flowing water, a stream",
+   "group": "water"
+  }
+ },
+ {
+  "name": "tap-water",
+  "old_name": "voi-nuoc",
+  "group": "nước",
+  "about": "vòi nước, đổ nước",
+  "ambient": true,
+  "duration": 3.53,
+  "peak_at": 0.0,
+  "source": "tap_water, gói https://opengameart.org/content/various-sound-effects, laleksic",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "a faucet, pouring water",
+   "group": "water"
+  }
+ },
+ {
+  "name": "fizz",
+  "old_name": "sui-bot",
+  "group": "nước",
+  "about": "sủi bọt liên tục",
+  "ambient": true,
+  "duration": 6.83,
+  "peak_at": 0.0,
+  "source": "loop_bubbles_02, gói https://opengameart.org/content/40-cc0-water-splash-slime-sfx, rubberduck",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "continuous fizzing",
+   "group": "water"
+  }
+ },
+ {
+  "name": "boiling",
+  "old_name": "nuoc-soi",
+  "group": "nước",
+  "about": "nước sôi trong nồi",
+  "ambient": true,
+  "duration": 3.99,
+  "peak_at": 0.0,
+  "source": "water_boiling, gói https://opengameart.org/content/30-cc0-sfx-loops, rubberduck",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "water boiling in a pot",
+   "group": "water"
+  }
+ },
+ {
+  "name": "rain",
+  "old_name": "mua",
+  "group": "nước",
+  "about": "mưa",
+  "ambient": true,
+  "duration": 6.33,
+  "peak_at": 0.0,
+  "source": "loop_rain, gói https://opengameart.org/content/40-cc0-water-splash-slime-sfx, rubberduck",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "rain",
+   "group": "water"
+  }
+ },
+ {
+  "name": "ocean-waves",
+  "old_name": "song-bien",
+  "group": "nước",
+  "about": "sóng biển vỗ",
+  "ambient": true,
+  "duration": 10.0,
+  "peak_at": 0.0,
+  "source": "synthesized for TakeWorks",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "ocean waves crashing",
+   "group": "water"
+  }
+ },
+ {
+  "name": "wind",
+  "old_name": "gio",
+  "group": "không khí",
+  "about": "gió thổi",
+  "ambient": true,
+  "duration": 9.0,
+  "peak_at": 0.0,
+  "source": "synthesized for TakeWorks",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "wind blowing",
+   "group": "air"
+  }
+ },
+ {
+  "name": "steam-hiss",
+  "old_name": "xi-hoi",
+  "group": "không khí",
+  "about": "xì hơi dài, hơi nước, khí thoát",
+  "ambient": false,
+  "duration": 2.58,
+  "peak_at": 0.013,
+  "source": "sfx100v2_air_01, gói https://opengameart.org/content/100-cc0-sfx-2, rubberduck",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "a long hiss, steam, escaping gas",
+   "group": "air"
+  }
+ },
+ {
+  "name": "air-puff",
+  "old_name": "phut-hoi",
+  "group": "không khí",
+  "about": "phụt hơi ngắn, thở mạnh",
+  "ambient": false,
+  "duration": 0.98,
+  "peak_at": 0.148,
+  "source": "sfx100v2_air_02, gói https://opengameart.org/content/100-cc0-sfx-2, rubberduck",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "a short puff, a hard breath",
+   "group": "air"
+  }
+ },
+ {
+  "name": "jet-engine",
+  "old_name": "may-bay",
+  "group": "không khí",
+  "about": "động cơ phản lực, trong máy bay",
+  "ambient": true,
+  "duration": 8.0,
+  "peak_at": 0.0,
+  "source": "synthesized for TakeWorks",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "a jet engine, inside an airplane",
+   "group": "air"
+  }
+ },
+ {
+  "name": "heartbeat",
+  "old_name": "tim-mot-nhip",
+  "group": "cơ thể",
+  "about": "tim đập một nhịp",
+  "ambient": false,
+  "duration": 0.62,
+  "peak_at": 0.012,
+  "source": "synthesized for TakeWorks",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "a single heartbeat",
+   "group": "body"
+  }
+ },
+ {
+  "name": "heartbeat-loop",
+  "old_name": "tim-dap",
+  "group": "cơ thể",
+  "about": "tim đập đều",
+  "ambient": true,
+  "duration": 5.16,
+  "peak_at": 0.0,
+  "source": "synthesized for TakeWorks",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "a steady heartbeat",
+   "group": "body"
+  }
+ },
+ {
+  "name": "footstep",
+  "old_name": "buoc-chan",
+  "group": "cơ thể",
+  "about": "một bước chân",
+  "ambient": false,
+  "duration": 0.1,
+  "peak_at": 0.024,
+  "source": "sfx100v2_footstep_wood_03, gói https://opengameart.org/content/100-cc0-sfx-2, rubberduck",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "a single footstep",
+   "group": "body"
+  }
+ },
+ {
+  "name": "switch",
+  "old_name": "cong-tac",
+  "group": "máy móc",
+  "about": "bật công tắc, bấm nút",
+  "ambient": false,
+  "duration": 0.12,
+  "peak_at": 0.016,
+  "source": "switch_01, gói https://opengameart.org/content/100-cc0-sfx, rubberduck",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "flipping a switch, pressing a button",
+   "group": "machines"
+  }
+ },
+ {
+  "name": "machine-hum",
+  "old_name": "may-chay",
+  "group": "máy móc",
+  "about": "máy chạy ù ì, tủ lạnh, quạt",
+  "ambient": true,
+  "duration": 7.06,
+  "peak_at": 0.0,
+  "source": "sfx100v2_loop_machine_01, gói https://opengameart.org/content/100-cc0-sfx-2, rubberduck",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "a machine humming, like a fridge or fan",
+   "group": "machines"
+  }
+ },
+ {
+  "name": "engine",
+  "old_name": "dong-co",
+  "group": "máy móc",
+  "about": "động cơ nổ đều",
+  "ambient": true,
+  "duration": 10.15,
+  "peak_at": 0.0,
+  "source": "sfx100v2_loop_machine_02, gói https://opengameart.org/content/100-cc0-sfx-2, rubberduck",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "an engine running steadily",
+   "group": "machines"
+  }
+ },
+ {
+  "name": "pump",
+  "old_name": "bom",
+  "group": "máy móc",
+  "about": "máy bơm đẩy đều",
+  "ambient": true,
+  "duration": 2.6,
+  "peak_at": 0.0,
+  "source": "pump_01, gói https://opengameart.org/content/30-cc0-sfx-loops, rubberduck",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "a pump pushing steadily",
+   "group": "machines"
+  }
+ },
+ {
+  "name": "electricity",
+  "old_name": "dien",
+  "group": "máy móc",
+  "about": "điện rè, chập",
+  "ambient": true,
+  "duration": 3.7,
+  "peak_at": 0.0,
+  "source": "synthesized for TakeWorks",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "electric crackle, a short circuit",
+   "group": "machines"
+  }
+ },
+ {
+  "name": "traffic",
+  "old_name": "xe-co",
+  "group": "máy móc",
+  "about": "đường đông xe",
+  "ambient": true,
+  "duration": 16.17,
+  "peak_at": 0.0,
+  "source": "sfx100v2_loop_highway, gói https://opengameart.org/content/100-cc0-sfx-2, rubberduck",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "a road busy with traffic",
+   "group": "machines"
+  }
+ },
+ {
+  "name": "page-turn",
+  "old_name": "lat-trang",
+  "group": "đồ vật",
+  "about": "lật trang sách",
+  "ambient": false,
+  "duration": 0.69,
+  "peak_at": 0.49,
+  "source": "turn_page, gói https://opengameart.org/content/various-sound-effects, laleksic",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "turning a book page",
+   "group": "objects"
+  }
+ },
+ {
+  "name": "paper",
+  "old_name": "giay",
+  "group": "đồ vật",
+  "about": "giấy sột soạt",
+  "ambient": false,
+  "duration": 0.55,
+  "peak_at": 0.341,
+  "source": "paper_02, gói https://opengameart.org/content/100-cc0-sfx, rubberduck",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "paper rustling",
+   "group": "objects"
+  }
+ },
+ {
+  "name": "coin",
+  "old_name": "dong-xu",
+  "group": "đồ vật",
+  "about": "tiền xu",
+  "ambient": false,
+  "duration": 0.55,
+  "peak_at": 0.253,
+  "source": "pickup_coins, gói https://opengameart.org/content/various-sound-effects, laleksic",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "a coin",
+   "group": "objects"
+  }
+ },
+ {
+  "name": "gong",
+  "old_name": "cong-chieng",
+  "group": "đồ vật",
+  "about": "cồng",
+  "ambient": false,
+  "duration": 1.19,
+  "peak_at": 0.026,
+  "source": "gong_01, gói https://opengameart.org/content/100-cc0-sfx, rubberduck",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "a gong",
+   "group": "objects"
+  }
+ },
+ {
+  "name": "bell",
+  "old_name": "chuong",
+  "group": "đồ vật",
+  "about": "chuông nhỏ",
+  "ambient": false,
+  "duration": 0.99,
+  "peak_at": 0.04,
+  "source": "bell_01, gói https://opengameart.org/content/100-cc0-sfx, rubberduck",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "a small bell",
+   "group": "objects"
+  }
+ },
+ {
+  "name": "pop",
+  "old_name": "bup",
+  "group": "nhấn",
+  "about": "vật nhỏ hiện ra",
+  "ambient": false,
+  "duration": 0.16,
+  "peak_at": 0.009,
+  "source": "synthesized for TakeWorks",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "a small object pops into view",
+   "group": "accent"
+  }
+ },
+ {
+  "name": "ding",
+  "old_name": "ting",
+  "group": "nhấn",
+  "about": "nghĩ ra, đúng rồi",
+  "ambient": false,
+  "duration": 1.09,
+  "peak_at": 0.01,
+  "source": "synthesized for TakeWorks",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "a bright idea, got it",
+   "group": "accent"
+  }
+ },
+ {
+  "name": "tick",
+  "old_name": "tich",
+  "group": "nhấn",
+  "about": "một tiếng tích, đếm",
+  "ambient": false,
+  "duration": 0.04,
+  "peak_at": 0.006,
+  "source": "synthesized for TakeWorks",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "a single tick, counting",
+   "group": "accent"
+  }
+ }
+]

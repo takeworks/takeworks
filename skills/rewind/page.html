@@ -1,0 +1,827 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rewind</title>
+<style>
+  @font-face {
+    font-family: "Anton";
+    src: url("kit/Anton.ttf") format("truetype");
+    font-weight: 400;
+    font-display: block;
+  }
+  @font-face {
+    font-family: "Phudu";
+    src: url("kit/Phudu.ttf") format("truetype");
+    font-weight: 700 900;
+    font-display: block;
+  }
+  @font-face {
+    font-family: "Be Vietnam Pro";
+    src: url("kit/BeVietnamPro-ExtraBold.ttf") format("truetype");
+    font-weight: 800;
+    font-display: block;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #F6F1E7;
+  }
+  .stage {
+    position: relative;
+    overflow: hidden;
+    background: #F6F1E7;
+  }
+  #canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .hidden-media {
+    position: absolute;
+    width: 2px;
+    height: 2px;
+    opacity: 0;
+    pointer-events: none;
+    left: -9999px;
+  }
+</style>
+<script src="kit/motion.js"></script>
+</head>
+<body>
+<div id="stage" class="stage clip" data-label="Rewind" data-start="0" data-duration="35">
+  <canvas id="canvas"></canvas>
+</div>
+
+<script>
+/*__FILL_DATA__*/
+(() => {
+  "use strict";
+  const D = window.__FILL__ || {
+    id: "rewind-demo",
+    width: 1080,
+    height: 1920,
+    fps: 30,
+    duration: 35,
+    year: "2026",
+    chapters: []
+  };
+
+  const W = D.width || 1080;
+  const H = D.height || 1920;
+  const FPS = D.fps || 30;
+  const DUR = Math.max(10, Number(D.duration) || 35);
+  const LANDSCAPE = W > H;
+  const YEAR = String(D.year || "2026").trim() || "2026";
+  const DISPLAY_FONT = '"Anton", "Phudu", "Be Vietnam Pro", -apple-system, sans-serif';
+
+  const PAPER = "#F6F1E7";
+  const INK = "#1B1A18";
+  const ORANGE = "#E4572E";
+  const YELLOW = "#F2B134";
+
+  // Flat warm editorial chapter palette matching SKILL.md (never blue or green).
+  const THEMES = [
+    { bg: YELLOW, text: INK, mat: "#FAF7F2", align: "left" },
+    { bg: ORANGE, text: PAPER, mat: "#FAF7F2", align: "right" },
+    { bg: PAPER, text: ORANGE, mat: "#FFFFFF", align: "left" },
+    { bg: INK, text: YELLOW, mat: "#F6F1E7", align: "right" },
+    { bg: ORANGE, text: PAPER, mat: "#FAF7F2", align: "left" },
+    { bg: PAPER, text: INK, mat: "#FFFFFF", align: "right" },
+    { bg: YELLOW, text: INK, mat: "#FAF7F2", align: "left" },
+    { bg: INK, text: PAPER, mat: "#F6F1E7", align: "right" }
+  ];
+
+  const stage = document.getElementById("stage");
+  stage.style.width = W + "px";
+  stage.style.height = H + "px";
+  stage.dataset.duration = String(DUR);
+
+  const canvas = document.getElementById("canvas");
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d");
+
+  const glyphCanvas = document.createElement("canvas");
+  const gctx = glyphCanvas.getContext("2d");
+
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const easeOutCubic = (x) => { const c = clamp(x, 0, 1); return 1 - Math.pow(1 - c, 3); };
+  const easeOutQuint = (x) => { const c = clamp(x, 0, 1); return 1 - Math.pow(1 - c, 5); };
+
+  // Flatten items with stable indices so opening digits and ending grid draw from all chapter media.
+  const chapters = (Array.isArray(D.chapters) ? D.chapters : [])
+    .filter((c) => c && Array.isArray(c.items) && c.items.length > 0);
+  const flatItems = [];
+  for (let ci = 0; ci < chapters.length; ci++) {
+    const ch = chapters[ci];
+    ch._theme = THEMES[ci % THEMES.length];
+    ch._flat = [];
+    for (let ii = 0; ii < ch.items.length; ii++) {
+      const it = ch.items[ii];
+      const idx = flatItems.length;
+      const rec = {
+        idx,
+        ci,
+        ii,
+        kind: it.kind || "image",
+        src: it.src || "",
+        poster: it.poster || "",
+        frames_dir: it.frames_dir || "",
+        frames: it.frames || 1,
+        seconds: it.seconds || 3.0,
+        width: it.width || 900,
+        height: it.height || 1200,
+        tilt: ((ci * 3 + ii) % 2 === 0 ? -1 : 1) * (1.2 + ((ci + ii * 2) % 3) * 0.55) * (Math.PI / 180)
+      };
+      flatItems.push(rec);
+      ch._flat.push(rec);
+    }
+  }
+
+  // Timing budget matching rewind.rs: Opening -> Chapters -> Ending (zero empty frames).
+  const openDur = clamp(DUR * 0.11, 2.8, 4.0);
+  const endDur = clamp(DUR * 0.14, 3.8, 5.2);
+  const chapTotal = Math.max(4.0, DUR - openDur - endDur);
+  const totalItems = Math.max(1, flatItems.length);
+
+  const chapterSpans = [];
+  let cursor = openDur;
+  for (let ci = 0; ci < chapters.length; ci++) {
+    const ch = chapters[ci];
+    const span = chapTotal * (ch._flat.length / totalItems);
+    const start = cursor;
+    const end = ci === chapters.length - 1 ? DUR - endDur : cursor + span;
+    const itemDur = (end - start) / Math.max(1, ch._flat.length);
+    chapterSpans.push({ ci, ch, start, end, itemDur });
+    cursor = end;
+  }
+
+  // ---- Media loading
+  const imageCache = new Map();
+  const loadImage = (src, keep) => {
+    if (!src) return Promise.resolve(null);
+    if (keep && imageCache.has(src)) return imageCache.get(src);
+    const p = new Promise((resolve) => {
+      const img = new Image();
+      if (!window.__twExport) img.crossOrigin = "anonymous";
+      img.decoding = "sync";
+      const timer = setTimeout(() => resolve(null), 5000);
+      img.onload = () => { clearTimeout(timer); resolve(img); };
+      img.onerror = () => { clearTimeout(timer); resolve(null); };
+      img.src = src;
+    });
+    if (keep) imageCache.set(src, p);
+    return p;
+  };
+
+  const mediaImages = new Array(flatItems.length).fill(null);
+  const mediaPosters = new Array(flatItems.length).fill(null);
+  const mediaVideos = new Array(flatItems.length).fill(null);
+
+  for (let i = 0; i < flatItems.length; i++) {
+    const it = flatItems[i];
+    if (it.kind === "image") {
+      loadImage(it.src, true).then((img) => {
+        mediaImages[i] = img;
+        if (!window.__twRecord) renderPreview(tl.time());
+      });
+    } else if (it.kind === "video") {
+      if (it.poster) {
+        loadImage(it.poster, true).then((img) => {
+          mediaPosters[i] = img;
+          if (!window.__twRecord) renderPreview(tl.time());
+        });
+      }
+      if (!window.__twExport) {
+        const v = document.createElement("video");
+        v.className = "hidden-media";
+        v.crossOrigin = "anonymous";
+        v.muted = true;
+        v.loop = true;
+        v.playsInline = true;
+        v.preload = "auto";
+        v.src = it.src;
+        document.body.appendChild(v);
+        mediaVideos[i] = v;
+      }
+    }
+  }
+
+  function sourceDims(source, fallback) {
+    const sw = (source && (source.videoWidth || source.naturalWidth)) || (fallback && fallback.width) || 900;
+    const sh = (source && (source.videoHeight || source.naturalHeight)) || (fallback && fallback.height) || 1200;
+    return { sw, sh };
+  }
+
+  // Draws source into (dx, dy, dw, dh) using cover crop, never enlarging beyond 1.0x native pixels
+  // unless zoom > 1 has genuine pixel headroom.
+  function drawCover(targetCtx, source, dx, dy, dw, dh, zoom, panX, panY) {
+    if (!source) return;
+    const sw = source.videoWidth || source.naturalWidth || 0;
+    const sh = source.videoHeight || source.naturalHeight || 0;
+    if (!sw || !sh || dw <= 0 || dh <= 0) return;
+
+    const targetAspect = dw / dh;
+    const srcAspect = sw / sh;
+    let baseCropW, baseCropH;
+    if (srcAspect > targetAspect) {
+      baseCropH = sh;
+      baseCropW = sh * targetAspect;
+    } else {
+      baseCropW = sw;
+      baseCropH = sw / targetAspect;
+    }
+    // Clamp zoom so crop dimensions never drop below rendered destination pixels (zero upscaling!).
+    const maxSafeZoom = Math.max(1.0, Math.min(baseCropW / dw, baseCropH / dh));
+    const safeZoom = clamp(zoom || 1.0, 1.0, maxSafeZoom);
+    const cropW = baseCropW / safeZoom;
+    const cropH = baseCropH / safeZoom;
+    const maxShiftX = (sw - cropW) * 0.5;
+    const maxShiftY = (sh - cropH) * 0.5;
+    const sx = (sw - cropW) * 0.5 + clamp(panX || 0, -1, 1) * maxShiftX * 0.35;
+    const sy = (sh - cropH) * 0.5 + clamp(panY || 0, -1, 1) * maxShiftY * 0.35;
+    targetCtx.drawImage(source, sx, sy, cropW, cropH, dx, dy, dw, dh);
+  }
+
+  // Draws one huge glyph masked with a photo via offscreen canvas (source-in), crisp in every renderer.
+  function drawPhotoGlyph(ch, cx, cy, boxW, boxH, source, zoom) {
+    const bw = Math.max(4, Math.round(boxW));
+    const bh = Math.max(4, Math.round(boxH));
+    glyphCanvas.width = bw;
+    glyphCanvas.height = bh;
+    gctx.clearRect(0, 0, bw, bh);
+
+    // Pick font size so the glyph fills the box cleanly without clipping.
+    let fontSize = Math.round(bh * 0.94);
+    gctx.font = `400 ${fontSize}px ${DISPLAY_FONT}`;
+    const measured = gctx.measureText(ch).width || fontSize * 0.55;
+    if (measured > bw * 0.94) {
+      fontSize = Math.floor(fontSize * (bw * 0.94) / measured);
+      gctx.font = `400 ${fontSize}px ${DISPLAY_FONT}`;
+    }
+    gctx.textAlign = "center";
+    gctx.textBaseline = "middle";
+    gctx.fillStyle = INK;
+    gctx.fillText(ch, bw * 0.5, bh * 0.53);
+
+    if (source) {
+      gctx.globalCompositeOperation = "source-in";
+      drawCover(gctx, source, 0, 0, bw, bh, zoom || 1.0, 0, 0);
+      gctx.globalCompositeOperation = "source-over";
+    }
+    ctx.drawImage(glyphCanvas, Math.round(cx - bw * 0.5), Math.round(cy - bh * 0.5));
+  }
+
+  function getSource(idx, exactMap) {
+    if (exactMap && exactMap.has(idx)) return exactMap.get(idx);
+    const it = flatItems[idx];
+    if (!it) return null;
+    if (it.kind === "video") {
+      const v = mediaVideos[idx];
+      if (v && v.readyState >= 2) return v;
+      return mediaPosters[idx] || null;
+    }
+    return mediaImages[idx] || null;
+  }
+
+  // ---- Opening: giant photo-masked year digits / title characters on warm Paper
+  function drawOpening(t, exactMap) {
+    ctx.fillStyle = PAPER;
+    ctx.fillRect(0, 0, W, H);
+    if (flatItems.length === 0) return;
+
+    const chars = Array.from(YEAR.toUpperCase()).filter((c) => c.trim().length > 0);
+    const displayChars = chars.length > 0 ? chars : ["2", "0", "2", "6"];
+    const p = clamp(t / openDur, 0, 1);
+
+    // Phase 1: Single hero first character cycling crisp photos on the beat (first 42% of opening).
+    if (p < 0.42) {
+      const step = Math.floor(t / 0.46) % flatItems.length;
+      const src = getSource(step, exactMap);
+      const { sw, sh } = sourceDims(src, flatItems[step]);
+      // Keep glyph box strictly <= natural image pixels so zero upscaling ever occurs!
+      const boxW = Math.min(W * (LANDSCAPE ? 0.48 : 0.80), sw);
+      const boxH = Math.min(H * (LANDSCAPE ? 0.84 : 0.72), sh);
+      const scaleIn = 0.96 + 0.04 * easeOutCubic(p / 0.42);
+      ctx.save();
+      ctx.translate(W * 0.5, H * 0.5);
+      ctx.scale(scaleIn, scaleIn);
+      drawPhotoGlyph(displayChars[0], 0, 0, boxW, boxH, src, 1.0);
+      ctx.restore();
+      return;
+    }
+
+    // Phase 2: All characters arranged boldly (2x2 in portrait for 4-digit year, horizontal row in landscape).
+    const q = clamp((p - 0.42) / 0.58, 0, 1);
+    const settle = 0.96 + 0.04 * easeOutCubic(Math.min(1, q * 2.2));
+    ctx.save();
+    ctx.translate(W * 0.5, H * 0.5);
+    ctx.scale(settle, settle);
+
+    const isFour = displayChars.length === 4;
+    if (!LANDSCAPE && isFour) {
+      // Iconic 2x2 year layout matching Rewind 2026 test 2.mp4 (00:02)
+      const cellW = W * 0.43;
+      const cellH = H * 0.37;
+      const gapX = W * 0.025;
+      const gapY = H * 0.025;
+      for (let i = 0; i < 4; i++) {
+        const col = i % 2;
+        const row = Math.floor(i / 2);
+        const cx = (col === 0 ? -0.5 : 0.5) * (cellW + gapX);
+        const cy = (row === 0 ? -0.5 : 0.5) * (cellH + gapY);
+        const itemIdx = Math.floor((i * flatItems.length) / 4) % flatItems.length;
+        const src = getSource(itemIdx, exactMap);
+        const { sw, sh } = sourceDims(src, flatItems[itemIdx]);
+        const bw = Math.min(cellW, sw);
+        const bh = Math.min(cellH, sh);
+        drawPhotoGlyph(displayChars[i], cx, cy, bw, bh, src, 1.0);
+      }
+    } else {
+      const count = Math.min(displayChars.length, LANDSCAPE ? 8 : 6);
+      const maxSpanW = W * 0.88;
+      const gap = Math.round(W * 0.015);
+      const cellW = (maxSpanW - gap * (count - 1)) / count;
+      const cellH = Math.min(H * (LANDSCAPE ? 0.68 : 0.42), cellW * 1.75);
+      const startX = -((count - 1) * (cellW + gap)) * 0.5;
+      for (let i = 0; i < count; i++) {
+        const cx = startX + i * (cellW + gap);
+        const itemIdx = Math.floor((i * flatItems.length) / count) % flatItems.length;
+        const src = getSource(itemIdx, exactMap);
+        const { sw, sh } = sourceDims(src, flatItems[itemIdx]);
+        drawPhotoGlyph(displayChars[i], cx, 0, Math.min(cellW, sw), Math.min(cellH, sh), src, 1.0);
+      }
+    }
+    ctx.restore();
+  }
+
+  // Computes hero card pixel dimensions strictly <= source natural dimensions (zero upscaling!).
+  function fitHeroCard(it, source, maxW, maxH) {
+    const { sw, sh } = sourceDims(source, it);
+    const aspect = sw / sh;
+    let w = maxW;
+    let h = w / aspect;
+    if (h > maxH) {
+      h = maxH;
+      w = h * aspect;
+    }
+    // Never enlarge past natural pixel dimensions!
+    if (w > sw) {
+      w = sw;
+      h = w / aspect;
+    }
+    if (h > sh) {
+      h = sh;
+      w = h * aspect;
+    }
+    return { w: Math.round(w), h: Math.round(h), sw, sh };
+  }
+
+  function drawFramedPrint(it, source, cx, cy, maxW, maxH, matColor, tiltRad, enterP, driftP, isUnder) {
+    const { w, h, sw, sh } = fitHeroCard(it, source, maxW, maxH);
+    const border = Math.round(Math.min(W, H) * (LANDSCAPE ? 0.015 : 0.017));
+    const cardW = w + border * 2;
+    const cardH = h + border * 2;
+
+    const e = easeOutQuint(enterP);
+    const slideY = isUnder ? 0 : (1 - e) * (H * 0.09);
+    const rot = tiltRad + (isUnder ? 0 : (1 - e) * 0.035);
+    const alpha = isUnder ? 0.92 : clamp(enterP * 3.2, 0, 1);
+
+    // Subtle internal drift only when genuine pixel headroom exists.
+    const headroom = Math.min(sw / Math.max(1, w), sh / Math.max(1, h));
+    const maxDriftZoom = Math.min(1.04, headroom);
+    const zoom = isUnder ? 1.0 : 1.0 + (maxDriftZoom - 1.0) * driftP;
+    const settleY = isUnder ? 0 : (0.5 - driftP) * 6;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(cx, cy + slideY + settleY);
+    ctx.rotate(rot);
+
+    // Soft grounded flat-paper shadow (no neon glow, no 3D perspective).
+    ctx.shadowColor = "rgba(27, 26, 24, 0.24)";
+    ctx.shadowBlur = isUnder ? 16 : 30;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = isUnder ? 6 : 12;
+    ctx.fillStyle = matColor;
+    ctx.fillRect(-cardW * 0.5, -cardH * 0.5, cardW, cardH);
+
+    // Crisp inner photo/clip (zero upscaling).
+    ctx.shadowColor = "transparent";
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(-w * 0.5, -h * 0.5, w, h);
+    ctx.clip();
+    ctx.fillStyle = INK;
+    ctx.fillRect(-w * 0.5, -h * 0.5, w, h);
+    drawCover(ctx, source, -w * 0.5, -h * 0.5, w, h, zoom, (driftP - 0.5) * 0.5, 0);
+    ctx.restore();
+
+    ctx.restore();
+  }
+
+  function drawChapterHeading(heading, color, align, x, y, maxW, maxFontSize, overPhoto, enterP) {
+    const label = String(heading || "").trim().toUpperCase();
+    if (!label) return;
+    let size = maxFontSize;
+    ctx.font = `400 ${size}px ${DISPLAY_FONT}`;
+    const width = ctx.measureText(label).width || 1;
+    if (width > maxW) {
+      size = Math.max(36, Math.floor(size * (maxW / width)));
+      ctx.font = `400 ${size}px ${DISPLAY_FONT}`;
+    }
+
+    const e = easeOutCubic(enterP);
+    const shiftX = (1 - e) * (align === "left" ? -28 : 28);
+    ctx.save();
+    ctx.globalAlpha = clamp(e * 1.4, 0, 1);
+    ctx.textAlign = align;
+    ctx.textBaseline = "top";
+    if (overPhoto) {
+      ctx.shadowColor = "rgba(27, 26, 24, 0.65)";
+      ctx.shadowBlur = 18;
+      ctx.shadowOffsetY = 3;
+    }
+    ctx.fillStyle = color;
+    ctx.fillText(label, x + shiftX, y);
+    ctx.restore();
+  }
+
+  // ---- Chapters: flat background, bold edge heading, one hero picture at a time
+  function drawChapter(span, t, exactMap) {
+    const { ci, ch, start, itemDur } = span;
+    const theme = ch._theme;
+    const localT = Math.max(0, t - start);
+    const itemIndex = clamp(Math.floor(localT / itemDur), 0, ch._flat.length - 1);
+    const itemT = localT - itemIndex * itemDur;
+    const enterP = clamp(itemT / 0.34, 0, 1);
+    const driftP = clamp(itemT / itemDur, 0, 1);
+    const headEnterP = clamp(localT / 0.28, 0, 1);
+
+    const cur = ch._flat[itemIndex];
+    const curSrc = getSource(cur.idx, exactMap);
+    const { sw, sh } = sourceDims(curSrc, cur);
+
+    // Full-bleed editorial moment once or twice in the film ONLY when native resolution covers the frame
+    // without upscaling (strictly honors "no picture enlarged past its size").
+    const canFullBleed = sw >= W * 0.98 && sh >= H * 0.98;
+    const isFullBleed = canFullBleed && itemIndex === ch._flat.length - 1 && (ci === 1 || ci === 3);
+
+    ctx.fillStyle = theme.bg;
+    ctx.fillRect(0, 0, W, H);
+
+    if (isFullBleed && curSrc) {
+      const zoom = 1.0 + 0.03 * driftP;
+      drawCover(ctx, curSrc, 0, 0, W, H, zoom, 0, 0);
+      // Soft top readability gradient (no box) so the chapter mark stays crisp on full-bleed photos.
+      const grad = ctx.createLinearGradient(0, 0, 0, H * 0.26);
+      grad.addColorStop(0, "rgba(27, 26, 24, 0.42)");
+      grad.addColorStop(1, "rgba(27, 26, 24, 0)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H * 0.26);
+      const marginX = Math.round(W * 0.055);
+      const marginY = Math.round(H * 0.045);
+      const x = theme.align === "left" ? marginX : W - marginX;
+      drawChapterHeading(ch.heading, PAPER, theme.align, x, marginY, W * 0.86, Math.round(Math.min(W, H) * 0.135), true, headEnterP);
+      return;
+    }
+
+    if (!LANDSCAPE) {
+      // Portrait 9:16 editorial layout (mirrors Rewind 2026 test 2.mp4)
+      const marginX = Math.round(W * 0.055);
+      const marginY = Math.round(H * 0.042);
+      const headX = theme.align === "left" ? marginX : W - marginX;
+      const headSize = Math.round(W * 0.145);
+      drawChapterHeading(ch.heading, theme.text, theme.align, headX, marginY, W * 0.88, headSize, false, headEnterP);
+
+      const heroCx = W * 0.5;
+      const heroCy = H * 0.565;
+      const maxW = W * 0.86;
+      const maxH = H * 0.68;
+
+      // Tuck the previous print underneath to create the tactile photo-book stack.
+      if (itemIndex > 0) {
+        const prev = ch._flat[itemIndex - 1];
+        const prevSrc = getSource(prev.idx, exactMap);
+        drawFramedPrint(prev, prevSrc, heroCx - 8, heroCy + 6, maxW, maxH, theme.mat, prev.tilt * 1.15, 1, 1, true);
+      }
+      drawFramedPrint(cur, curSrc, heroCx, heroCy, maxW, maxH, theme.mat, cur.tilt, enterP, driftP, false);
+    } else {
+      // Landscape 16:9 wide editorial spread:
+      // Portrait photos sit in a balanced asymmetric book spread opposite the giant chapter heading;
+      // wide landscape photos span across under the edge heading.
+      const isPortraitPhoto = sh > sw * 1.05;
+      if (isPortraitPhoto) {
+        const leftHeading = theme.align === "left";
+        const headX = leftHeading ? Math.round(W * 0.065) : Math.round(W * 0.935);
+        const headY = Math.round(H * 0.14);
+        const headMaxW = W * 0.36;
+        const headSize = Math.round(H * 0.175);
+        drawChapterHeading(ch.heading, theme.text, leftHeading ? "left" : "right", headX, headY, headMaxW, headSize, false, headEnterP);
+
+        // Clean thin editorial rule under heading on the spread side (flat print accent, zero clutter).
+        ctx.save();
+        ctx.globalAlpha = 0.25 * easeOutCubic(headEnterP);
+        ctx.fillStyle = theme.text;
+        const ruleW = Math.round(W * 0.09);
+        const ruleX = leftHeading ? headX : headX - ruleW;
+        ctx.fillRect(ruleX, headY + Math.round(headSize * 1.18), ruleW, 5);
+        ctx.restore();
+
+        const heroCx = leftHeading ? W * 0.655 : W * 0.345;
+        const heroCy = H * 0.51;
+        const maxW = W * 0.46;
+        const maxH = H * 0.80;
+        if (itemIndex > 0) {
+          const prev = ch._flat[itemIndex - 1];
+          const prevSrc = getSource(prev.idx, exactMap);
+          drawFramedPrint(prev, prevSrc, heroCx + (leftHeading ? -12 : 12), heroCy + 8, maxW, maxH, theme.mat, prev.tilt * 1.2, 1, 1, true);
+        }
+        drawFramedPrint(cur, curSrc, heroCx, heroCy, maxW, maxH, theme.mat, cur.tilt, enterP, driftP, false);
+      } else {
+        const marginX = Math.round(W * 0.055);
+        const marginY = Math.round(H * 0.055);
+        const headX = theme.align === "left" ? marginX : W - marginX;
+        const headSize = Math.round(H * 0.13);
+        drawChapterHeading(ch.heading, theme.text, theme.align, headX, marginY, W * 0.88, headSize, false, headEnterP);
+
+        const heroCx = W * 0.5;
+        const heroCy = H * 0.58;
+        const maxW = W * 0.78;
+        const maxH = H * 0.68;
+        if (itemIndex > 0) {
+          const prev = ch._flat[itemIndex - 1];
+          const prevSrc = getSource(prev.idx, exactMap);
+          drawFramedPrint(prev, prevSrc, heroCx - 10, heroCy + 6, maxW, maxH, theme.mat, prev.tilt * 1.15, 1, 1, true);
+        }
+        drawFramedPrint(cur, curSrc, heroCx, heroCy, maxW, maxH, theme.mat, cur.tilt, enterP, driftP, false);
+      }
+    }
+  }
+
+  // ---- Ending: crisp all-photos editorial grid + centered year plaque (zero empty cells)
+  function drawEnding(t, exactMap) {
+    ctx.fillStyle = INK;
+    ctx.fillRect(0, 0, W, H);
+    if (flatItems.length === 0) return;
+
+    const endStart = DUR - endDur;
+    const localT = Math.max(0, t - endStart);
+    const gridEnter = easeOutQuint(clamp(localT / 0.48, 0, 1));
+
+    // Choose cols x rows that fills the canvas cleanly with zero empty cells.
+    const n = flatItems.length;
+    let cols, rows;
+    if (!LANDSCAPE) {
+      cols = n >= 12 ? 3 : 2;
+      rows = Math.max(3, Math.min(6, Math.ceil(n / cols)));
+      while (cols * rows > n && rows > 3) rows--;
+    } else {
+      cols = n >= 15 ? 5 : n >= 8 ? 4 : 3;
+      rows = Math.max(2, Math.min(4, Math.ceil(n / cols)));
+      while (cols * rows > n && rows > 2) rows--;
+    }
+    const cellCount = cols * rows;
+
+    const padX = Math.round(W * 0.032);
+    const padY = Math.round(H * 0.032);
+    const gap = Math.round(Math.min(W, H) * 0.014);
+    const cellW = (W - padX * 2 - gap * (cols - 1)) / cols;
+    const cellH = (H - padY * 2 - gap * (rows - 1)) / rows;
+    const mat = Math.max(3, Math.round(Math.min(W, H) * 0.005));
+
+    ctx.save();
+    const gridScale = 1.08 - 0.055 * gridEnter - 0.025 * clamp(localT / endDur, 0, 1);
+    ctx.translate(W * 0.5, H * 0.5);
+    ctx.scale(gridScale, gridScale);
+    ctx.translate(-W * 0.5, -H * 0.5);
+
+    for (let i = 0; i < cellCount; i++) {
+      const col = i % cols;
+      const row = Math.floor(i / cols);
+      const x = padX + col * (cellW + gap);
+      const y = padY + row * (cellH + gap);
+      const itemIdx = i % n;
+      const src = getSource(itemIdx, exactMap);
+
+      ctx.fillStyle = PAPER;
+      ctx.fillRect(x, y, cellW, cellH);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x + mat, y + mat, cellW - mat * 2, cellH - mat * 2);
+      ctx.clip();
+      ctx.fillStyle = "#262422";
+      ctx.fillRect(x + mat, y + mat, cellW - mat * 2, cellH - mat * 2);
+      drawCover(ctx, src, x + mat, y + mat, cellW - mat * 2, cellH - mat * 2, 1.0, 0, 0);
+      ctx.restore();
+    }
+    ctx.restore();
+
+    // Centered bold year plaque arriving cleanly over the grid (matching Rewind 2026 test 2.mp4 00:38-00:42).
+    const plaqueStart = endDur * 0.24;
+    if (localT > plaqueStart) {
+      const p = easeOutQuint(clamp((localT - plaqueStart) / 0.36, 0, 1));
+      const label = YEAR.toUpperCase();
+      let fontSize = Math.round(Math.min(W, H) * (LANDSCAPE ? 0.19 : 0.22));
+      ctx.font = `400 ${fontSize}px ${DISPLAY_FONT}`;
+      const maxLabelW = W * 0.72;
+      const measured = ctx.measureText(label).width || fontSize;
+      if (measured > maxLabelW) {
+        fontSize = Math.max(48, Math.floor(fontSize * (maxLabelW / measured)));
+        ctx.font = `400 ${fontSize}px ${DISPLAY_FONT}`;
+      }
+      const tw = ctx.measureText(label).width;
+      const padH = Math.round(fontSize * 0.28);
+      const padV = Math.round(fontSize * 0.12);
+      const boxW = tw + padH * 2;
+      const boxH = fontSize * 1.06 + padV * 2;
+      const stroke = Math.max(4, Math.round(Math.min(W, H) * 0.006));
+
+      ctx.save();
+      ctx.translate(W * 0.5, H * 0.5);
+      const sc = 0.88 + 0.12 * p;
+      ctx.scale(sc, sc);
+      ctx.globalAlpha = clamp(p * 1.6, 0, 1);
+
+      ctx.shadowColor = "rgba(0, 0, 0, 0.42)";
+      ctx.shadowBlur = 28;
+      ctx.shadowOffsetY = 10;
+      ctx.fillStyle = INK;
+      ctx.fillRect(-boxW * 0.5, -boxH * 0.5, boxW, boxH);
+
+      ctx.shadowColor = "transparent";
+      ctx.strokeStyle = PAPER;
+      ctx.lineWidth = stroke;
+      ctx.strokeRect(-boxW * 0.5, -boxH * 0.5, boxW, boxH);
+
+      ctx.fillStyle = "#FFFFFF";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(label, 0, fontSize * 0.04);
+      ctx.restore();
+    }
+  }
+
+  function activeMediaAt(t) {
+    const need = [];
+    if (t < openDur) {
+      const p = clamp(t / openDur, 0, 1);
+      if (p < 0.42) {
+        const idx = Math.floor(t / 0.46) % Math.max(1, flatItems.length);
+        if (flatItems[idx]) need.push({ it: flatItems[idx], localT: t % Math.max(0.4, flatItems[idx].seconds) });
+      } else {
+        const chars = Array.from(YEAR.toUpperCase()).filter((c) => c.trim().length > 0);
+        const count = Math.min(Math.max(1, chars.length), !LANDSCAPE && chars.length === 4 ? 4 : (LANDSCAPE ? 8 : 6));
+        for (let i = 0; i < count; i++) {
+          const idx = Math.floor((i * flatItems.length) / count) % Math.max(1, flatItems.length);
+          if (flatItems[idx]) need.push({ it: flatItems[idx], localT: t % Math.max(0.4, flatItems[idx].seconds) });
+        }
+      }
+      return need;
+    }
+    if (t >= DUR - endDur) {
+      for (const it of flatItems) need.push({ it, localT: 0.25 });
+      return need;
+    }
+    const span = chapterSpans.find((s) => t >= s.start && t < s.end) || chapterSpans[chapterSpans.length - 1];
+    if (!span) return need;
+    const localT = Math.max(0, t - span.start);
+    const itemIndex = clamp(Math.floor(localT / span.itemDur), 0, span.ch._flat.length - 1);
+    const itemT = localT - itemIndex * span.itemDur;
+    if (itemIndex > 0) {
+      const prev = span.ch._flat[itemIndex - 1];
+      need.push({ it: prev, localT: Math.max(0, Math.min(prev.seconds - 0.05, span.itemDur)) });
+    }
+    const cur = span.ch._flat[itemIndex];
+    need.push({ it: cur, localT: itemT % Math.max(0.4, cur.seconds) });
+    return need;
+  }
+
+  function renderScene(t, exactMap) {
+    if (t < openDur) {
+      drawOpening(t, exactMap);
+    } else if (t >= DUR - endDur || chapterSpans.length === 0) {
+      drawEnding(t, exactMap);
+    } else {
+      const span = chapterSpans.find((s) => t >= s.start && t < s.end) || chapterSpans[chapterSpans.length - 1];
+      drawChapter(span, t, exactMap);
+    }
+  }
+
+  // ---- Preview playback synchronization
+  let lastPreviewT = -1;
+  let lastClock = 0;
+  let pauseTimer = 0;
+
+  function syncVideo(v, target, running) {
+    if (!v || !v.duration || Number.isNaN(v.duration)) return;
+    const clamped = clamp(target, 0, Math.max(0, v.duration - 0.04));
+    if (running) {
+      if (v.paused) v.play().catch(() => {});
+      if (Math.abs(v.currentTime - clamped) > 0.16) v.currentTime = clamped;
+    } else {
+      v.pause();
+      if (Math.abs(v.currentTime - clamped) > 0.02) v.currentTime = clamped;
+    }
+  }
+
+  function renderPreview(t) {
+    if (window.__twRecord) return;
+    const now = performance.now();
+    const dt = t - lastPreviewT;
+    const running = dt > 0 && dt < 0.25 && (now - lastClock) < 250;
+    lastPreviewT = t;
+    lastClock = now;
+    clearTimeout(pauseTimer);
+
+    const active = activeMediaAt(t);
+    const playingSet = new Set();
+    for (const { it, localT } of active) {
+      if (it.kind === "video" && mediaVideos[it.idx]) {
+        playingSet.add(it.idx);
+        syncVideo(mediaVideos[it.idx], localT, running);
+      }
+    }
+    for (let i = 0; i < mediaVideos.length; i++) {
+      if (mediaVideos[i] && !playingSet.has(i)) mediaVideos[i].pause();
+    }
+    renderScene(t, null);
+
+    pauseTimer = setTimeout(() => {
+      for (const v of mediaVideos) if (v) v.pause();
+    }, 180);
+  }
+
+  // ---- Exact per-frame export path (WKWebView file:// and Edge/Chrome http://)
+  const frameUrl = (dir, index, maxFrames) => {
+    const n = clamp(Math.floor(index) + 1, 1, Math.max(1, maxFrames || 1));
+    return `${dir}/${String(n).padStart(5, "0")}.jpg`;
+  };
+
+  async function loadFrameWithFallback(dir, index, maxFrames) {
+    const url = frameUrl(dir, index, maxFrames);
+    let img = await loadImage(url, false);
+    if (!img && index > 0) img = await loadImage(frameUrl(dir, index - 1, maxFrames), false);
+    if (!img) img = await loadImage(frameUrl(dir, 0, maxFrames), false);
+    return img;
+  }
+
+  async function renderExact(t) {
+    window.__twRecord = 1;
+    if (document.fonts && document.fonts.ready) {
+      await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1500))]);
+    }
+    const active = activeMediaAt(t);
+    const exactMap = new Map();
+    const loads = [];
+    for (const { it, localT } of active) {
+      if (exactMap.has(it.idx)) continue;
+      if (it.kind === "image") {
+        loads.push(loadImage(it.src, true).then((img) => { if (img) exactMap.set(it.idx, img); }));
+      } else if (it.kind === "video") {
+        const total = Math.max(1, it.frames || Math.round((it.seconds || 3) * FPS));
+        const vf = Math.floor((localT * FPS) % total);
+        loads.push(loadFrameWithFallback(it.frames_dir, vf, total).then(async (img) => {
+          if (img) exactMap.set(it.idx, img);
+          else if (it.poster) {
+            const poster = await loadImage(it.poster, true);
+            if (poster) exactMap.set(it.idx, poster);
+          }
+        }));
+      }
+    }
+    await Promise.all(loads);
+    renderScene(t, exactMap);
+  }
+
+  // Register timeline with TakeWorks Motion runtime.
+  const tl = Motion.timeline({ paused: true });
+  tl.to({}, { duration: DUR, ease: "none", onUpdate: () => renderPreview(tl.time()) }, 0);
+  window.__timelines = { rewind: tl };
+  window.__twWait = () => renderExact(tl.time());
+
+  window.addEventListener("message", (ev) => {
+    if (ev.data && typeof ev.data.t === "number") {
+      const t = clamp(ev.data.t, 0, DUR);
+      tl.time(t);
+      if (!window.__twRecord) renderPreview(t);
+    }
+  });
+
+  // Render first frame once fonts and initial images decode.
+  Promise.all([
+    document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve(),
+    ...flatItems.filter((i) => i.kind === "image").slice(0, 8).map((i) => loadImage(i.src, true))
+  ]).then(() => {
+    if (!window.__twRecord) renderPreview(tl.time());
+  });
+})();
+</script>
+</body>
+</html>

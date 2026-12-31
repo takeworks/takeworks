@@ -1,0 +1,9 @@
+Dựng tiếp: {name}
+
+PREMIERE PRO     File > Import, chọn {x}
+DAVINCI RESOLVE  File > Import > Timeline, chọn {x}
+CAPCUT           Kéo các file trong thư mục canh vào timeline theo số thứ tự, rồi kéo các file trong thư mục tieng vào từ giây 0
+PHỤ ĐỀ           Nhập phu-de.srt, chữ sửa được như thường
+
+Mỗi cảnh là một đoạn video đã dựng xong, không dính phụ đề. Muốn đổi hình bên trong cảnh thì quay lại TakeWorks nhắn agent.
+Giữ cả thư mục này nguyên một chỗ. Nếu phần mềm báo thiếu file, trỏ nó về thư mục này.

@@ -1,0 +1,1 @@
+{"main":{"identifier":"main","description":"The interface may only drag and zoom the window. Everything else goes through the web gateway","remote":{"urls":["http://127.0.0.1:*"]},"local":true,"windows":["main","update"],"permissions":["core:window:allow-start-dragging","core:window:allow-internal-toggle-maximize"]}}

@@ -1,0 +1,43 @@
+/* Word-based video editing panel in Studio's right column */
+.wcPanel{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
+.wcTools{flex:none;display:flex;align-items:center;gap:4px;padding:0 12px 8px;border-bottom:1px solid var(--line)}
+.wcTools .gh.sq{width:28px;height:28px;min-width:0;min-height:0;padding:0}
+.wcTools button[aria-pressed=true]{background:var(--soft);color:var(--fg);box-shadow:inset 0 0 0 1px var(--line)}
+.wcMeta{margin-left:auto;font-size:11.5px;color:var(--mfg);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.wcBanner{flex:none;display:flex;align-items:center;gap:6px;padding:7px 10px 7px 12px;background:var(--soft);border-bottom:1px solid var(--line);font-size:12.5px;line-height:17px}
+.wcBanner span{flex:1;min-width:0;color:var(--fg);font-variant-numeric:tabular-nums}
+.wcBanner small{color:var(--mfg);margin-left:4px}
+.wcBanner .gh.sq{width:26px;height:26px;min-width:0;min-height:0;padding:0}
+.wcBanner .wcGo{background:var(--fg);color:var(--base);border-radius:7px}
+.wcBanner .wcGo:hover{opacity:.88}
+
+.wcFind{flex:none;display:flex;align-items:center;gap:4px;padding:6px 10px 6px 12px;border-bottom:1px solid var(--line)}
+.wcFind input{flex:1;min-width:0;height:26px;padding:0 8px;border:0;border-radius:7px;background:var(--soft);color:var(--fg);font-size:12.5px;outline-offset:1px}
+.wcFind input::placeholder{color:var(--mfg);opacity:1}
+.wcFind small{flex:none;min-width:30px;text-align:right;font-size:11.5px;color:var(--mfg);font-variant-numeric:tabular-nums}
+.wcFind .gh.sq{width:24px;height:24px;min-width:0;min-height:0;padding:0}
+
+.wcEdit{display:inline-block;max-width:100%;padding:0 4px;margin:-1px 1px;border:0;border-radius:4px;background:var(--raised);color:var(--fg);font:inherit;line-height:21px;outline:1.5px solid var(--fg);outline-offset:0;-webkit-user-select:text;user-select:text}
+
+.wcFlow{flex:1;min-height:0;overflow:auto;padding:8px 10px 20px;outline:none;-webkit-user-select:none;user-select:none}
+.wcSentence{display:grid;grid-template-columns:40px minmax(0,1fr);align-items:baseline;gap:2px 4px;padding:4px 4px 6px;border-radius:8px}
+.wcTime{padding:0 4px;height:22px;border-radius:5px;color:var(--mfg);font-size:11.5px;line-height:22px;text-align:left;font-variant-numeric:tabular-nums;flex:none}
+@media(hover:hover){.wcTime:hover{color:var(--fg);background:var(--soft)}}
+.wcProse{font:400 13.5px/23px BVN;color:var(--fg);word-break:break-word}
+
+.wcToken{display:inline;padding:1.5px 2.5px;margin:0 .5px;border-radius:4px;cursor:pointer}
+@media(hover:hover){.wcToken:hover{background:color-mix(in srgb,var(--fg) 8%,transparent)}}
+.wcToken.wcFill{text-decoration:underline dotted;text-decoration-color:color-mix(in srgb,var(--mfg) 70%,transparent);text-underline-offset:3px}
+.wcToken.wcMatch{background:color-mix(in srgb,var(--fg) 14%,transparent);box-shadow:inset 0 -1.5px 0 color-mix(in srgb,var(--fg) 42%,transparent)}
+.wcToken.wcNow{background:color-mix(in srgb,var(--gold) 28%,transparent);box-shadow:inset 0 -1.5px 0 var(--gold)}
+.wcToken.wcMatchNow{background:color-mix(in srgb,var(--gold) 34%,transparent);box-shadow:inset 0 0 0 1.5px var(--gold)}
+.wcToken.wcSel{background:var(--fg);color:var(--base);box-shadow:none;text-decoration:none}
+.wcToken.wcPrev{background:color-mix(in srgb,var(--danger) 16%,transparent);color:var(--fg);text-decoration:line-through;text-decoration-color:var(--danger);text-decoration-thickness:1.5px;box-shadow:none}
+
+.wcPause{display:inline-flex;align-items:center;padding:0 5px;margin:0 3px;height:18px;border-radius:99px;vertical-align:1px;background:var(--soft);color:var(--mfg);font-size:11px;line-height:18px;font-variant-numeric:tabular-nums;cursor:pointer}
+@media(hover:hover){.wcPause:hover{color:var(--fg)}}
+.wcPause.wcPrev{background:color-mix(in srgb,var(--danger) 16%,transparent);color:var(--danger);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--danger) 35%,transparent)}
+
+.wcCut{display:inline;padding:1px 4px;margin:0 2px;border-radius:4px;color:var(--mfg);font:inherit;text-decoration:line-through;opacity:.7;cursor:pointer;background:color-mix(in srgb,var(--fg) 5%,transparent)}
+@media(hover:hover){.wcCut:hover{opacity:1;color:var(--fg);background:var(--soft)}}
