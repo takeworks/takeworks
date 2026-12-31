@@ -19,12 +19,16 @@ static CANDIDATE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)\b(learn|study|extract|analy[sz]e|save|remember|skill|template|preset|reuse|style|styles|copy|clone|replicate|imitate|aesthetic|phong cách|sao chép|mẫu|kiểu dựng|học|hoc|rút ra|phân tích|lưu|ghi nhớ|bắt chước|bóc tách|đúc kết|kỹ năng|làm mẫu|tạo mẫu)\b").unwrap()
 });
 
-// Only an explicit requested deliverable warrants holding the message on a failed turn.
+// When the agent cannot answer, a message that asks for a style or a skill is held with the reason. Letting it
+// through would make the video nobody asked for.
 // Keep ordinary requests about learning, or using an existing skill, on the video path.
 static EXPLICIT: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(concat!(
         r"(?i)\b(?:(?:make|create|build|save|extract|learn|generate|want|as|into|to|tạo|làm|thành|học|lưu|muốn|ra)\s+",
         r"(?:(?:a|an|the|new|reusable|this|một|cái|mới)\s+)*(?:skill|template|preset|mẫu)",
+        r"|(?:learn|study|extract|analy[sz]e|save|copy|clone|replicate|học|hoc|lấy|lưu|rút ra|phân tích|sao chép|bắt chước)\s+",
+        r"(?:(?:the|this|that|its|theo|lại|cái|một)\s+)*(?:styles?|aesthetic|phong cách|kiểu dựng)",
+        r"|cho (?:(?:các|mấy|những)\s+)?video sau",
         r"|(?:skill|template)\s+(?:from|out of|từ)|(?:chỉ học|học .+ thôi).{0,120}không.{0,40}làm(?: ra)? video",
         r"|(?:only learn|just learn).{0,120}(?:no video|do not make|don't make))\b"
     ))
@@ -69,7 +73,7 @@ If the latest message refers to a sample or corrects an earlier request, add "so
 {}"#,
             json!({"message":cut(request,3000),"open":open.is_some(),"previous_reference":previous})
         );
-        let ask = Ask { patience: Duration::from_secs(30), ..Ask::default() };
+        let ask = Ask { patience: Duration::from_secs(60), ..Ask::default() };
         let reply = match self.crew.ask(&ask, &prompt, &Spent::default()).await {
             Ok(reply) => reply,
             Err(Error::Agent(TurnError::TooSlow(_))) => return failed_choice(request, "It took too long. Try again"),

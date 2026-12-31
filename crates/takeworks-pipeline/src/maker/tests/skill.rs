@@ -65,9 +65,16 @@ async fn ordinary_requests_skip_the_agent_and_uncertain_ones_can_fall_through() 
     assert!(desk.chat_output("làm video về cách học kỹ năng mới", "").await.is_null());
     assert!(asked.exists());
     studio.rule("Choose the chat output", "no answer", "");
-    assert!(desk.chat_output(FIRST, "").await.is_null());
     assert!(desk.chat_output("use this skill to make a video", "").await.is_null());
+    assert!(desk.chat_output("làm video về cách học kỹ năng mới", "").await.is_null());
+    assert!(desk.chat_output("make a video in the style of a news report", "").await.is_null());
     for text in [
+        FIRST,
+        "lấy phong cách video này để dùng cho các video sau",
+        "copy style của video này",
+        "clone this style",
+        "sao chép phong cách này",
+        "làm theo mẫu này cho mấy video sau",
         "make a skill from this video",
         "extract video này thành skill",
         "lấy video này làm template",
