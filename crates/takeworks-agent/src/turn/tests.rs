@@ -205,6 +205,20 @@ echo '{"type":"turn.completed"}'"#;
     }
 
     #[tokio::test]
+    async fn what_was_blocked_is_in_the_log() {
+        let script = r#"cat > /dev/null; printf '%05000d exec_command failed: "blocked by policy"\n' 0 >&2
+echo '{"type":"item.completed","item":{"type":"agent_message","text":"I could not write."}}'
+echo '{"type":"turn.completed"}'"#;
+        let desk = Desk::new(AgentId::Codex, script);
+        assert_eq!(desk.run(&Inbox::default()).await.0.unwrap().text, "I could not write.");
+        let log = desk.file("logs/codex.jsonl");
+        let last: serde_json::Value = serde_json::from_str(log.lines().last().unwrap()).unwrap();
+        let text = last["text"].as_str().unwrap();
+        assert!(last["type"] == "stderr" && text.ends_with(r#"failed: "blocked by policy""#), "{log}");
+        assert_eq!((text.len(), log.lines().count()), (4000, 3));
+    }
+
+    #[tokio::test]
     async fn agy_goes_on_after_a_blocked_command() {
         let script = r#"echo '{"event":"init","conversation_id":"c-1"}'
 if [ -f ../asked ]; then echo '{"event":"result","result":{"status":"SUCCESS","response":"Done."}}'

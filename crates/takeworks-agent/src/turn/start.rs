@@ -1,6 +1,10 @@
 //! One run of an agent's program.
 
-use std::{io, path::Path, process::Stdio};
+use std::{
+    io::{self, Write as _},
+    path::Path,
+    process::Stdio,
+};
 
 use serde_json::Value;
 use takeworks_programs::{Group, last_words};
@@ -152,6 +156,7 @@ impl Start {
         self.input = None;
         let status = self.child.wait().await?;
         let errors = errors.await.unwrap_or_default();
+        log.add_errors(&errors)?;
         Ok(Ended { is_success: status.success(), printed: last_words(&format!("{printed}\n{errors}")) })
     }
 
@@ -179,6 +184,9 @@ fn command(task: &Task, folder: &Path) -> io::Result<Command> {
     Ok(command)
 }
 
+/// Letters kept of what an agent writes next to its report.
+const MOST_ERRORS: usize = 4000;
+
 /// Keeps what an agent reports, without the pieces of text that come again as a whole.
 struct Log(Option<std::fs::File>);
 
@@ -194,7 +202,19 @@ impl Log {
     fn add(&mut self, line: &str, report: &Value) -> io::Result<()> {
         let is_piece = report["type"] == "stream_event" || report["t"] == "text";
         match &mut self.0 {
-            Some(file) if !is_piece => io::Write::write_all(file, line.as_bytes()),
+            Some(file) if !is_piece => file.write_all(line.as_bytes()),
+            _ => Ok(()),
+        }
+    }
+
+    /// The end of what it wrote next to its report: Codex says only there which commands were blocked.
+    fn add_errors(&mut self, errors: &str) -> io::Result<()> {
+        let errors = errors.trim();
+        let start = errors.char_indices().rev().nth(MOST_ERRORS - 1).map_or(0, |(at, _)| at);
+        match &mut self.0 {
+            Some(file) if !errors.is_empty() => {
+                writeln!(file, "{}", serde_json::json!({"type": "stderr", "text": &errors[start..]}))
+            }
             _ => Ok(()),
         }
     }
