@@ -40,7 +40,7 @@ impl Maker {
                 () = maker.production.stop_package.notified() => None,
             };
             if let Err(e) = maker.remove_footage_frames() {
-                eprintln!("{}: {e}", maker.production.id());
+                takeworks_video::diagnostic!("{}: {e}", maker.production.id());
             }
             maker.production.change(|video| {
                 let Some(package) = &mut video.package else { return };

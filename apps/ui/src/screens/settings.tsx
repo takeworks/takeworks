@@ -1,4 +1,5 @@
 // Settings: pages on the left, one subject at a time on the right
+import { ReportButton } from "@/parts/problem-report"
 import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react"
 import { SegmentedControl } from "@/components/ui/knowns/segmented-control"
 import { animate } from "@/lib/motion"
@@ -134,6 +135,7 @@ function About({ c }: { c: Settings | null }) {
       <Block><div className="settingsBlock_"><UpdateRows c={c} /></div></Block>
       <Block name={$t`Help`}><div className="settingsBlock_">
         {link(0, $t`Website`, $t`What TakeWorks does, with sample videos`)}
+        <SettingRow name={$t`Report a problem`} captions={$t`Review diagnostics or prepare a GitHub issue`} hand={<ReportButton />} />
         {link(1, $t`Questions and problems`, $t`Ask, report a bug or suggest an idea`)}
         {link(3, "X", $t`News and new versions`)}
       </div></Block>

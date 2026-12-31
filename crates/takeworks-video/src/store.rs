@@ -105,7 +105,7 @@ fn read_text(path: &Path) -> Option<String> {
         Ok(bytes) => Some(String::from_utf8_lossy(&bytes).into_owned()),
         Err(e) if e.kind() == io::ErrorKind::NotFound => None,
         Err(e) => {
-            eprintln!("could not read a page: {e}");
+            crate::diagnostic!("could not read a page: {e}");
             None
         }
     }

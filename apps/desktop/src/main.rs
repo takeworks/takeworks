@@ -12,6 +12,7 @@ mod mcp_server;
 mod menu_bar;
 #[cfg(target_os = "macos")]
 mod notifications;
+mod problem;
 mod quota;
 mod save_dialog;
 mod screen;
@@ -63,7 +64,7 @@ async fn start_server() -> Result<String, String> {
     let library =
         Arc::new(takeworks_library::Library::new(&folders.skills, &folders.library).with_community(&folders.community));
     if let Err(problem) = library.move_older_skills() {
-        eprintln!("could not move older skills: {problem}");
+        takeworks_video::diagnostic!("could not move older skills: {problem}");
     }
     let events = takeworks_pipeline::Events::default();
     let config_dir = folders::config_dir();
@@ -187,7 +188,7 @@ async fn confirm_quit(a: AppHandle) {
 const HELP: [Option<(&str, &str)>; 6] = [
     Some(("TakeWorks Website", "https://takeworks.app")),
     Some(("Get Help on Discord", "https://takeworks.app/link/discord")),
-    Some(("Report a Problem", "https://takeworks.app/link/discord")),
+    Some(("Report a problem", "report-problem")),
     Some(("Follow TakeWorks on X", "https://takeworks.app/link/x")),
     None,
     Some(("Developer: howznguyen", "https://howznguyen.dev")),
@@ -210,6 +211,9 @@ fn menu(a: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     if let Some(MenuItemKind::Submenu(help)) = m.get(HELP_SUBMENU_ID) {
         for (i, link) in HELP.iter().enumerate() {
             match link {
+                Some((name, "report-problem")) => {
+                    help.append(&MenuItem::with_id(a, "report-problem", name, true, None::<&str>)?)?
+                }
                 Some((name, _)) => {
                     help.append(&MenuItem::with_id(a, format!("help:{i}"), name, true, None::<&str>)?)?
                 }
@@ -224,6 +228,7 @@ fn main() {
     if std::env::args().nth(1).is_some_and(|a| a == "--agent-api") {
         std::process::exit(agent_api::run_stdin());
     }
+    takeworks_video::diagnostics::start(folders::Folders::from_env().library.with_file_name("diagnostics"));
     search_path::adopt(&folders::Folders::from_env().tools);
     let runtime = tokio::runtime::Runtime::new().expect("tokio");
     if std::env::args().any(|a| a == "--server-only") {
@@ -235,7 +240,7 @@ fn main() {
                     shut_down().await;
                 }
                 Err(e) => {
-                    eprintln!("{e}");
+                    takeworks_video::diagnostic!("{e}");
                     std::process::exit(1)
                 }
             }
@@ -250,6 +255,12 @@ fn main() {
         .on_menu_event(|a, e| match e.id().as_ref() {
             "exit" => drop(tauri::async_runtime::spawn(confirm_quit(a.clone()))),
             "update" => drop(tauri::async_runtime::spawn(updates::install())),
+            "report-problem" => {
+                menu_bar::show_window(a, None);
+                if let Some(window) = a.get_webview_window("main") {
+                    let _ = window.eval("window.dispatchEvent(new Event('takeworks-report'))");
+                }
+            }
             "check-update" => {
                 updates::check();
                 menu_bar::show_window(a, Some("settings/about"));
@@ -318,7 +329,7 @@ fn main() {
                     updates::start(a.clone(), move || c.settings.read().is_ok_and(|s| s.updates_itself()));
                 }
                 if let Err(e) = w {
-                    eprintln!("{e}");
+                    takeworks_video::diagnostic!("{e}");
                     a.exit(1);
                 }
             });

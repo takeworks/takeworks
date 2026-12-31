@@ -72,6 +72,7 @@ pub async fn handle(c: &Arc<Gateway>, r: Request) -> Result<Response, Request> {
             | "footage-edit"
             | "footage-folders"
             | "screen"
+            | "problem"
             | "settings"
             | "welcome"
             | "storage"
@@ -99,6 +100,7 @@ pub async fn handle(c: &Arc<Gateway>, r: Request) -> Result<Response, Request> {
         return Ok(answer(Err(bad_request())));
     };
     Ok(answer(match path[1] {
+        "problem" => crate::problem::handle(c, input).await,
         "projects" => projects(c, input).await,
         "style" => style(c, input).await,
         "music-drop" => music_drop(c, input).await,

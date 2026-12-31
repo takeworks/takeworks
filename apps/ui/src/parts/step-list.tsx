@@ -1,4 +1,5 @@
 // What the agent calls while making a video, one line per call in the conversation
+import { ReportButton } from "@/parts/problem-report"
 import { hasText, aspectStyle } from "@/lib/aspect"
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react"
 import { clock, serverText, mmss, decimal, domain } from "@/lib/format"
@@ -108,6 +109,7 @@ function OneJob({ p, k, name, story, ref }: { p: Video; k: StepName; name: strin
         <span className="tcTime_">{running ? <ElapsedTime started={b.started} /> : b.started && b.ended && b.ended - b.started >= 1 ? clock(b.ended - b.started) : ""}</span>
         <Icon n="textV" c="tcOpen_" />
       </button>
+      {b.st === "stopped" && !p.error && <ReportButton id={p.id} />}
       <Gap open={open}><div className="tcBody_">{open ? bar : old.current}</div></Gap>
       {story}
     </li>

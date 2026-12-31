@@ -138,7 +138,7 @@ impl Maker {
                 result = maker.hear_all_talking() => result.map(drop),
             };
             let problem = heard.err().map(|e| {
-                eprintln!("no words: {e:?}");
+                takeworks_video::diagnostic!("no words: {e:?}");
                 if e.is_for_user() { e.to_string() } else { "The words could not be heard. Try again".into() }
             });
             *maker.production.captioning.lock().unwrap_or_else(PoisonError::into_inner) =

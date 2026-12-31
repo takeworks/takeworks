@@ -130,7 +130,7 @@ impl Maker {
         let maker = self.clone();
         tokio::spawn(async move {
             if let Err(e) = maker.find_citations().await {
-                eprintln!("{}: no citations: {e}", maker.production.id());
+                takeworks_video::diagnostic!("{}: no citations: {e}", maker.production.id());
             }
             maker.production.is_citing.store(false, Ordering::Relaxed);
             maker.production.change(|_| ());

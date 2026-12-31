@@ -192,7 +192,7 @@ impl Production {
         if !self.is_held()
             && let Err(e) = self.videos.write(&state.video)
         {
-            eprintln!("could not save {}: {e}", self.id);
+            takeworks_video::diagnostic!("could not save {}: {e}", self.id);
         }
         self.events.changed(&state.video);
         result
@@ -253,7 +253,7 @@ impl Production {
     /// The same for an error, which says who can do something about it.
     pub(crate) fn failed(&self, error: &Error) {
         if !error.is_for_user() {
-            eprintln!("{}: {error:?}", self.id());
+            takeworks_video::diagnostic!("{}: {error:?}", self.id());
         }
         self.quiet();
         self.change(|video| {
@@ -440,7 +440,7 @@ impl Productions {
             let mut video = match videos.read(&id) {
                 Ok(video) => video,
                 Err(e) => {
-                    eprintln!("could not open {id}: {e}");
+                    takeworks_video::diagnostic!("could not open {id}: {e}");
                     continue;
                 }
             };
@@ -468,7 +468,7 @@ impl Productions {
             if (is_at_work || unsaved.is_some())
                 && let Err(e) = videos.write(&video)
             {
-                eprintln!("could not save {id}: {e}");
+                takeworks_video::diagnostic!("could not save {id}: {e}");
             }
             all.insert(id, Arc::new(Production::new(video, videos.clone(), events.clone())));
         }

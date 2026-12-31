@@ -143,6 +143,7 @@ fn lines(videos: &[Video], wishes: &Wishes) -> Vec<Option<Line>> {
     menu.push(Some((Some("new".into()), say("New video", "Video mới"))));
     menu.push(Some((Some("open".into()), say("Open TakeWorks", "Mở TakeWorks"))));
     menu.push(Some((Some("settings".into()), say("Settings", "Cài đặt"))));
+    menu.push(Some((Some("report-problem".into()), say("Report a problem", "Báo lỗi"))));
     menu.push(None);
     menu.push(Some((Some("exit".into()), say("Quit TakeWorks", "Thoát TakeWorks"))));
     menu
@@ -272,7 +273,7 @@ pub fn start(app: AppHandle, origin: String, client: reqwest::Client, wishes: im
                 notify(&app, &running, &videos, wishes.vietnamese);
                 running = videos.iter().filter(|v| v.running).map(|v| v.id.clone()).collect();
                 if let Err(e) = draw(&app, &mut shown, &videos, &wishes) {
-                    eprintln!("menu bar: {e}");
+                    takeworks_video::diagnostic!("menu bar: {e}");
                 }
             }
             tokio::time::sleep(LOOK_EVERY).await;
@@ -388,9 +389,9 @@ mod tests {
         let list = videos(r#"[{"id": "a", "name": "Old"}, {"id": "b", "name": "New", "running": true}]"#);
         let ids =
             |w: &Wishes| lines(&list, w).into_iter().flatten().filter_map(|(id, _)| id).collect::<Vec<_>>().join(" ");
-        assert_eq!(ids(&Wishes::default()), "video:b video:a new open settings exit");
+        assert_eq!(ids(&Wishes::default()), "video:b video:a new open settings report-problem exit");
         let update = Wishes { update: Some("0.2.0".into()), ..Wishes::default() };
-        assert_eq!(ids(&update), "video:b video:a update new open settings exit");
+        assert_eq!(ids(&update), "video:b video:a update new open settings report-problem exit");
         assert!(is_id("v-4bb4") && !is_id("a'b") && !is_id(""));
     }
 }

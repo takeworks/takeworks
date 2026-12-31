@@ -283,7 +283,7 @@ JSON: {{"region": [["9:30", "12:00"], ["13:05", "13:45"]], "cause": "one sentenc
                     Ok::<_, Error>(())
                 };
                 if let Err(e) = kept.await {
-                    eprintln!("{id}: a montage clip was not added to Footage: {e}");
+                    takeworks_video::diagnostic!("{id}: a montage clip was not added to Footage: {e}");
                 }
             }
         });

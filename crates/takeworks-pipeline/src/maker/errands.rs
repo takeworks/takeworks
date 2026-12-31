@@ -172,7 +172,7 @@ async fn next(web: &Path, name: &str) -> String {
 fn reply(web: &Path, name: &str, answer: &str) {
     let draft = web.join(format!("{name}.part"));
     if let Err(e) = fs::write(&draft, answer).and_then(|()| fs::rename(&draft, web.join(name))) {
-        eprintln!("an agent got no answer: {e}");
+        takeworks_video::diagnostic!("an agent got no answer: {e}");
     }
 }
 

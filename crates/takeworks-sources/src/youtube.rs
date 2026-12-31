@@ -338,7 +338,7 @@ impl YtDlp {
         for i in 1..=TRIES {
             match by_fragments(picture.as_ref(), sound.as_ref(), (from, to), folder).await {
                 Ok(()) => return Ok(0.0),
-                Err(e) => eprintln!("direct download failed: {e}"),
+                Err(e) => takeworks_video::diagnostic!("direct download failed: {e}"),
             }
             tokio::time::sleep(Duration::from_millis(1500) * i).await;
             // YouTube sometimes refuses a link it has just given

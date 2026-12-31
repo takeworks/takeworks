@@ -271,7 +271,7 @@ impl Maker {
             Ok(())
         });
         if let Err(e) = lent.await {
-            eprintln!("{}: no demo pictures: {e}", self.production.id());
+            takeworks_video::diagnostic!("{}: no demo pictures: {e}", self.production.id());
         }
     }
 }

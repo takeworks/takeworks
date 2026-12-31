@@ -80,7 +80,7 @@ pub fn ask_permission() {
     let Some(center) = center() else { return };
     let answered = RcBlock::new(|_allowed: Bool, error: *mut NSError| {
         if let Some(reason) = describe(error) {
-            eprintln!("notification: no permission ({reason})");
+            takeworks_video::diagnostic!("notification: no permission ({reason})");
         }
     });
     center.requestAuthorizationWithOptions_completionHandler(
@@ -100,7 +100,7 @@ pub fn show(video: &str, title: &str, body: &str) {
         UNNotificationRequest::requestWithIdentifier_content_trigger(&NSString::from_str(video), &content, None);
     let failed = RcBlock::new(|error: *mut NSError| {
         if let Some(reason) = describe(error) {
-            eprintln!("notification: not shown ({reason})");
+            takeworks_video::diagnostic!("notification: not shown ({reason})");
         }
     });
     center.addNotificationRequest_withCompletionHandler(&request, Some(&failed));

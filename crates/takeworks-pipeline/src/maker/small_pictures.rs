@@ -42,7 +42,7 @@ impl Maker {
         let maker = self.clone();
         tokio::spawn(async move {
             let seen = maker.renew_when_quiet().await.unwrap_or_else(|e| {
-                eprintln!("no new small pictures: {e}");
+                takeworks_video::diagnostic!("no new small pictures: {e}");
                 maker.last_edit()
             });
             maker.production.is_renewing.store(false, Ordering::Release);

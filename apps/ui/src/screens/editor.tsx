@@ -1,4 +1,5 @@
 // A video on its timeline. In Studio: the picture, what belongs to it, and the timeline under both. In Chat: the picture with its player
+import { ReportButton } from "@/parts/problem-report"
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { createPortal, flushSync } from "react-dom"
 import { SegmentedControl } from "@/components/ui/knowns/segmented-control"
@@ -269,7 +270,7 @@ export function TimelineBody({ frame, isHeard, isApart }: { frame: Frame; isHear
         {studio && total > 0 && <div className="heCorner" role="toolbar" aria-label={$t`Preview`}><FitButton c="gh sq" /><ZoomButton c="gh" /><LightButton c="gh sq" /></div>}
         {studio ? <div className="heState" role="status">
           {exporting ? !(connected && floating) && <><span>{done ? $t`Exporting ${done}%` : $t`Exporting`}</span><i><i style={{ transform: `scaleX(${Number(done ?? 0) / 100})` }} /></i><button type="button" className="gh sm" onClick={() => void work("stop")}>{$t`Stop|job`}</button></>
-            : p.error ? !(connected && floating) && <span className="heBad">{serverText(p.error)}</span>
+            : p.error ? !(connected && floating) && <><span className="heBad">{serverText(p.error)}</span><ReportButton id={p.id} /></>
             : gone ? <span>{$t`“${nameOf(gone.file)}” is no longer in the video. Remove it from the timeline.`}</span>
             : copying.length > 0 && <><span>{$t`Preparing ${copying.length} file(s), about ${mb(size)}. You can already edit.`}</span><i><i style={{ transform: `scaleX(${part})` }} /></i></>}
         </div> : <PlayerBar D={total / FPS || 1} scenes={main.map((x) => ({ a: x.start / FPS, picture: pictures.get(x.media)?.picture ?? (x.file.footage ? `/footage/${x.file.footage}/thumb` : undefined) }))} dh={clock} tm={digits} only={only} setOnly={setOnly} volume={large} setLarge={setLarge} hidden={!total}

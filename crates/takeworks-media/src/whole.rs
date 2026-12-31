@@ -199,7 +199,7 @@ fn run(words: Vec<std::ffi::OsString>, stop: &Stop, hear: impl FnMut(&str) + Sen
     match Run::ffmpeg(words).patience(Duration::from_secs(4 * 3600)).wait_and_hear(stop, hear) {
         Ok(_) => Ok(()),
         Err(ProgramError::Failed { reason, .. }) => {
-            eprintln!("a file could not be copied: {reason}");
+            takeworks_video::diagnostic!("a file could not be copied: {reason}");
             Err(Error::NoPicture)
         }
         Err(e) => Err(e.into()),

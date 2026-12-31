@@ -17,6 +17,7 @@ mod maker;
 mod new_names;
 mod old_drafts;
 mod outside;
+mod problem;
 mod production;
 mod templates;
 #[cfg(test)]

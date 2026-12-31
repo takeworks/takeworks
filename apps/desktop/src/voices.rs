@@ -57,7 +57,7 @@ impl Voices {
         let key = key.trim();
         self.narrator.eleven.check(key).await?;
         write_private(&self.key_file, json!({KEY: key}).to_string().as_bytes()).map_err(|e| {
-            eprintln!("the voice key was not saved: {e}");
+            takeworks_video::diagnostic!("the voice key was not saved: {e}");
             refuse("Could not save the key")
         })
     }

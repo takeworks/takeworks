@@ -21,7 +21,7 @@ impl From<Error> for Refusal {
             let status = if matches!(e, Error::NotALink) { StatusCode::BAD_REQUEST } else { StatusCode::CONFLICT };
             return Self(status, e.to_string());
         }
-        eprintln!("{e:?}");
+        takeworks_video::diagnostic!("{e:?}");
         Self(StatusCode::INTERNAL_SERVER_ERROR, "The app hit an unexpected error. Try again".into())
     }
 }

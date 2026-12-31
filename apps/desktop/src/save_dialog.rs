@@ -55,6 +55,21 @@ pub async fn ask_folders(title: &str, several: bool) -> Option<Vec<PathBuf>> {
     Some(chosen.unwrap_or_default().iter().map(|folder| folder.path().to_path_buf()).collect())
 }
 
+/// Only the native panel chooses where a diagnostic file can be written.
+pub async fn report() -> Result<Option<PathBuf>, crate::commands::Refusal> {
+    let window = APP
+        .get()
+        .and_then(|app| app.get_webview_window("main"))
+        .ok_or_else(|| crate::commands::refuse("File saving is unavailable. Copy the report instead."))?;
+    let selected = rfd::AsyncFileDialog::new()
+        .set_parent(&window)
+        .set_file_name("TakeWorks-report.txt")
+        .add_filter("Text", &["txt"])
+        .save_file()
+        .await;
+    Ok(selected.map(|f| f.path().to_path_buf()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

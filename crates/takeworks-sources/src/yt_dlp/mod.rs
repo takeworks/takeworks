@@ -94,7 +94,7 @@ impl YtDlp {
         if first.succeeded || NOT_ITS_FAULT.is_match(&first.errors) {
             return Ok(first);
         }
-        eprintln!("yt-dlp failed: {}", without_addresses(&first.errors));
+        takeworks_video::diagnostic!("yt-dlp failed: {}", without_addresses(&first.errors));
         match self.newer(steps, program).await {
             Some(program) => self.start(program, arguments, address, patience).await,
             None => Ok(first),
@@ -139,7 +139,7 @@ impl YtDlp {
         match self.install.update(&self.shared(steps)).await {
             Ok(program) => program,
             Err(e) => {
-                eprintln!("could not update yt-dlp: {e}");
+                takeworks_video::diagnostic!("could not update yt-dlp: {e}");
                 None
             }
         }

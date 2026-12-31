@@ -171,7 +171,7 @@ impl Maker {
                 let clip_run = clip.clone();
                 let ran = busy(move |stop| make_one(&build, &clip_run, voice, stop)).await;
                 if let Err(e) = ran {
-                    eprintln!("clearer voice failed: {e:?}");
+                    takeworks_video::diagnostic!("clearer voice failed: {e:?}");
                     self.production
                         .failed_clear_voice
                         .lock()

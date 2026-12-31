@@ -157,7 +157,7 @@ fn find_faces(job: &Reframe, stop: &Stop) -> Result<Vec<Look>> {
         Ok(looks) => Ok(looks.into_iter().map(|(at, found)| Look { at, found }).collect()),
         Err(Error::Program(ProgramError::Stopped)) => Err(ProgramError::Stopped.into()),
         Err(e) => {
-            eprintln!("faces: {e}");
+            takeworks_video::diagnostic!("faces: {e}");
             Ok(Vec::new())
         }
     }

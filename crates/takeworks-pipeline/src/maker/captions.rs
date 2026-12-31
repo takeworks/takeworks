@@ -165,7 +165,7 @@ impl Maker {
                 },
             };
             let problem = made.err().map(|e| {
-                eprintln!("no captions: {e:?}");
+                takeworks_video::diagnostic!("no captions: {e:?}");
                 if e.is_for_user() { e.to_string() } else { "The captions could not be made. Try again".into() }
             });
             *maker.production.captioning.lock().unwrap_or_else(PoisonError::into_inner) =
@@ -312,7 +312,7 @@ impl Maker {
             let finder = match takeworks_faces::Finder::new() {
                 Ok(finder) => finder,
                 Err(e) => {
-                    eprintln!("faces: {e}");
+                    takeworks_video::diagnostic!("faces: {e}");
                     return Ok(HashMap::new());
                 }
             };
@@ -335,7 +335,7 @@ impl Maker {
                         return Err(ProgramError::Stopped.into());
                     }
                     // without them the captions are where they usually are
-                    Err(e) => eprintln!("faces: {e}"),
+                    Err(e) => takeworks_video::diagnostic!("faces: {e}"),
                 }
             }
             Ok(all)

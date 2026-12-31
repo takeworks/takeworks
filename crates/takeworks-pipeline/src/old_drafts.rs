@@ -43,7 +43,7 @@ fn clear_folder(folder: &Path, endings: &[&str]) {
         let is_folder = fs::symlink_metadata(&file).is_ok_and(|about| about.is_dir());
         let cleared = if is_folder { fs::remove_dir_all(&file) } else { fs::remove_file(&file) };
         if let Err(e) = cleared {
-            eprintln!("could not clear {}: {e}", file.display());
+            takeworks_video::diagnostic!("could not clear {}: {e}", file.display());
         }
     }
 }

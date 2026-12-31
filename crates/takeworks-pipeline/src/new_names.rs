@@ -172,7 +172,7 @@ struct Plan {
 /// Gives a video today's names. The error is for the user: the video cannot be used before the next start.
 pub(crate) fn bring_video(folder: &Path) -> Result<(), &'static str> {
     let failed = |e: io::Error| {
-        eprintln!("could not bring {} to the new names: {e}", folder.display());
+        takeworks_video::diagnostic!("could not bring {} to the new names: {e}", folder.display());
         STUCK
     };
     let Ok(about) = fs::read(folder.join("app.json")) else { return Ok(()) };
@@ -321,7 +321,7 @@ fn add_move(folder: &Path, old: &str, new: &str, plan: &mut Plan) {
     if folder.join(new).exists() {
         let aside = free_name(&folder.join(new));
         let aside = aside.strip_prefix(folder).unwrap_or(&aside).to_string_lossy().replace('\\', "/");
-        eprintln!("{}: there was a {new} already, it is {aside} now", folder.display());
+        takeworks_video::diagnostic!("{}: there was a {new} already, it is {aside} now", folder.display());
         plan.asides.push((new.to_owned(), aside));
     }
     plan.moves.push((old.to_owned(), new.to_owned()));
@@ -712,7 +712,7 @@ pub fn bring_folders(library: &Path, community: &Path, settings: &Path, voices: 
     let tell = |what: &str, result: io::Result<()>| {
         if let Err(e) = result {
             // never what a file says: one of them holds keys
-            eprintln!("could not bring {what} to the new names, the old file is still there: {e}");
+            takeworks_video::diagnostic!("could not bring {what} to the new names, the old file is still there: {e}");
         }
     };
     tell("the settings", bring_settings(settings));

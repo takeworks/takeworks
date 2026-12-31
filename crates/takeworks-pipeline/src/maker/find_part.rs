@@ -226,7 +226,7 @@ JSON: {{"region": [["48:00", "53:30"]], "cause": "one sentence"}}"#,
                     Ok::<_, Error>(())
                 };
                 if let Err(e) = kept.await {
-                    eprintln!("{id}: a download was not added to Footage: {e}");
+                    takeworks_video::diagnostic!("{id}: a download was not added to Footage: {e}");
                 }
             }
         });

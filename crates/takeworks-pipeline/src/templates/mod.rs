@@ -153,7 +153,7 @@ impl TemplateJobs {
                     progress.result = done.review;
                 }
                 Err(e) => {
-                    eprintln!("template job: {e}");
+                    takeworks_video::diagnostic!("template job: {e}");
                     let usual = "Something went wrong with this skill. Try again";
                     progress.state = State::Failed;
                     progress.error = if e.is_for_user() { e.to_string() } else { usual.to_owned() };

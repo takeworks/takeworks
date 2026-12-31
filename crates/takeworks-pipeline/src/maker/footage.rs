@@ -279,7 +279,9 @@ impl Maker {
         .await;
         match found {
             Ok(report) => self.production.change(|video| video.footage_report = report),
-            Err(e) => eprintln!("{}: could not tell which files are used: {e}", self.production.id()),
+            Err(e) => {
+                takeworks_video::diagnostic!("{}: could not tell which files are used: {e}", self.production.id())
+            }
         }
     }
 }

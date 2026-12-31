@@ -4,6 +4,7 @@
 
 mod choices;
 mod clip;
+pub mod diagnostics;
 mod edit;
 mod error;
 mod export;
@@ -14,6 +15,7 @@ mod length;
 mod numbers;
 mod old_names;
 mod progress;
+pub mod report;
 mod request;
 mod sentences;
 mod space;

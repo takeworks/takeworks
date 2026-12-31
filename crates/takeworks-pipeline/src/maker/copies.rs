@@ -50,7 +50,7 @@ impl Desk {
         for production in self.productions.list().into_iter().filter(|production| production.held().is_none()) {
             let folder = production.folder();
             if let Err(e) = busy(move |stop| Ok(mark_copies(&folder, stop)?)).await {
-                eprintln!("the copies of a video could not be marked: {e:?}");
+                takeworks_video::diagnostic!("the copies of a video could not be marked: {e:?}");
             }
         }
     }
@@ -127,7 +127,7 @@ impl Maker {
                         media.clear = copied.is_clear;
                     }
                     Err(e) => {
-                        eprintln!("{} could not be copied: {e:?}", media.clip);
+                        takeworks_video::diagnostic!("{} could not be copied: {e:?}", media.clip);
                         media.copy = Copy::Failed;
                         media.problem = if e.is_for_user() { e.to_string() } else { "It could not be read".into() };
                     }

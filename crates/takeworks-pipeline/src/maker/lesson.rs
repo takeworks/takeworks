@@ -133,7 +133,7 @@ impl Maker {
                         "ready"
                     }
                     Some(Err(e)) => {
-                        eprintln!("{}: nothing learned: {e}", video.id);
+                        takeworks_video::diagnostic!("{}: nothing learned: {e}", video.id);
                         "failed"
                     }
                 };

@@ -120,7 +120,7 @@ impl Maker {
             self.production.step("Taking pictures of the product page");
             // the video can be made without them
             if let Err(e) = self.photograph_website(&page, &folder).await {
-                eprintln!("{}: no pictures of the website: {e}", self.production.id());
+                takeworks_video::diagnostic!("{}: no pictures of the website: {e}", self.production.id());
             }
         }
         let has_pictures =

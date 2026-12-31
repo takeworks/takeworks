@@ -231,7 +231,7 @@ impl Maker {
         match self.ask_object(question, prompt).await {
             Ok(found) => found.unwrap_or_default(),
             Err(e) => {
-                eprintln!("{}: an agent did not answer: {e}", self.production.id());
+                takeworks_video::diagnostic!("{}: an agent did not answer: {e}", self.production.id());
                 Map::new()
             }
         }

@@ -439,7 +439,7 @@ async fn remove(c: &Gateway, id: &str) -> Reply {
     let scope = format!("video:{id}");
     match with_library(c, move |library| Ok(library.release_footage(&scope)?)).await {
         Ok(()) => c.desk.productions.events.send(json!({"footage": 1})),
-        Err(e) => eprintln!("could not keep the footage of a removed video: {}", e.1),
+        Err(e) => takeworks_video::diagnostic!("could not keep the footage of a removed video: {}", e.1),
     }
     Ok(json!({}))
 }

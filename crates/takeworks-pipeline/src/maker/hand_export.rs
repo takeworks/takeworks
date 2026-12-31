@@ -312,7 +312,7 @@ impl Maker {
     fn make_clear_voice(&self, timeline: Option<&Timeline>) {
         let Some(timeline) = timeline else { return };
         if let Err(e) = clear_voice::make_clear_voice(timeline, &self.production.folder(), &Stop::default()) {
-            eprintln!("clearer voice could not be made: {e:?}");
+            takeworks_video::diagnostic!("clearer voice could not be made: {e:?}");
         }
     }
 
@@ -320,7 +320,7 @@ impl Maker {
     fn make_sped(&self, timeline: Option<Timeline>) {
         let Some(timeline) = timeline else { return };
         if let Err(e) = make_sped(&timeline, &self.production.folder(), &Stop::default()) {
-            eprintln!("no sound at another speed: {e:?}");
+            takeworks_video::diagnostic!("no sound at another speed: {e:?}");
         }
     }
 
@@ -442,7 +442,7 @@ impl Maker {
             });
             match drawn.await {
                 Ok(()) => production.change(|_| ()),
-                Err(e) => eprintln!("no picture for the list: {e}"),
+                Err(e) => takeworks_video::diagnostic!("no picture for the list: {e}"),
             }
         });
     }

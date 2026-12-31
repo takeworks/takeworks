@@ -1,3 +1,4 @@
+import { ProblemReports } from "@/parts/problem-report"
 import { keepFresh } from "@/lib/fresh"
 import "./styles/base.css"
 import "./styles/knowns.css"
@@ -58,7 +59,7 @@ let byKeyboard = false
 addEventListener("pointerdown", () => { byKeyboard = false }, true)
 addEventListener("keydown", (e) => {
   if (e.key === "Escape") patch({ drawer: false })
-  if (e.key !== "Tab") return
+  if (e.key !== "Tab" || document.querySelector("dialog[open]")) return
   if (e.shiftKey) { byKeyboard = true; return }
   if (byKeyboard || !read().p || !hasChat(read()) || e.ctrlKey || e.metaKey || e.altKey || (e.target as Element).closest("input,[contenteditable]")) return
   e.preventDefault()
@@ -77,7 +78,7 @@ else {
   startTooltips()
   begin()
   startPanels()
-  root.render(<App />)
+  root.render(<><App /><ProblemReports /></>)
   void keepFresh()
   watchUse()
 }

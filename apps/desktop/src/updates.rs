@@ -100,7 +100,7 @@ pub fn check() {
 
 async fn finish_check(app: &AppHandle) {
     let next = find_and_download(app).await.unwrap_or_else(|(reason, detail)| {
-        eprintln!("update: {reason} ({detail})");
+        takeworks_video::diagnostic!("update: {reason} ({detail})");
         Stage::Failed(reason)
     });
     let is_ready = matches!(next, Stage::Ready { .. });
@@ -132,7 +132,7 @@ fn ask(app: &AppHandle) {
     #[cfg(target_os = "macos")]
     let window = window.title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true);
     if let Err(e) = window.build() {
-        eprintln!("update: no window ({e})");
+        takeworks_video::diagnostic!("update: no window ({e})");
     }
 }
 
@@ -206,12 +206,12 @@ pub async fn install() -> Result<(), &'static str> {
             Ok(())
         }
         Ok(Err((update, file, e))) => {
-            eprintln!("update: not installed ({e})");
+            takeworks_video::diagnostic!("update: not installed ({e})");
             *stage() = Stage::Ready { update, file };
             Err("The update could not be installed. TakeWorks stays on this version")
         }
         Err(e) => {
-            eprintln!("update: not installed ({e})");
+            takeworks_video::diagnostic!("update: not installed ({e})");
             *stage() = Stage::Idle;
             Err("The update could not be installed. TakeWorks stays on this version")
         }
