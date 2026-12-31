@@ -2,11 +2,12 @@
 
 use std::{convert::Infallible, sync::Arc, time::Duration};
 
+use serde_json::{Map, Value};
 use takeworks_prompts::{StyleQuestion, TemplatePart, remember_style_reading, style_question};
 use takeworks_video::{Doubt, Message, Mode, Request, StepName, StepState, Truthy, Video, Waiting, Work};
 use tokio::sync::{Mutex, Notify};
 
-use super::{Maker, Question, message, reset, timeline::is_arranged, visuals::wishes, voice};
+use super::{Maker, Question, message, reset, talk, timeline::is_arranged, visuals::wishes, voice};
 use crate::{Result, error::STOPPED, production::now, text::cut};
 
 /// How often work in progress looks for something new.
@@ -64,7 +65,7 @@ fn take_messages(video: &mut Video) -> Option<Taken> {
 }
 
 /// Whether an agent can deal with messages. A video made by hand needs no narration for that.
-fn can_read(video: &Video) -> bool {
+pub(super) fn can_read(video: &Video) -> bool {
     is_arranged(video) || video.steps.is_done(StepName::Script)
 }
 
@@ -99,6 +100,7 @@ impl Maker {
     }
 
     async fn work(&self, stop: Arc<Notify>) {
+        let before = self.production.read(talk::last_time);
         loop {
             let done = tokio::select! {
                 biased;
@@ -111,6 +113,9 @@ impl Maker {
                 Some(Ok(())) => {
                     self.production.quiet();
                     if self.production.release_unless(has_more) {
+                        if self.production.read(talk::last_time) != before {
+                            self.suggest_next().await;
+                        }
                         return;
                     }
                     continue;
@@ -192,6 +197,11 @@ impl Maker {
                 message.text.clone()
             });
             let texts = texts.collect::<Vec<_>>().join("\n");
+            // "the first one" means nothing without the question
+            let question = video.messages.iter().rev().find(|message| message.from_agent.0);
+            if let Some(question) = question.filter(|_| video.waiting == Some(Waiting::Start)) {
+                video.idea += &format!("\n\nYou asked: {}", question.text);
+            }
             video.idea += &format!("\n\nThey added: {texts}");
             (video.waiting, video.tools_chosen) = (None, false);
             video.chosen_tools.clear();
@@ -504,9 +514,15 @@ impl Maker {
         });
         let mut is_left = false;
         if let Some(message) = taken {
-            let (changes_words, changes_pictures) = self.sort(&message).await?;
+            let Some(beside) = self.sort_beside(&message).await? else {
+                // it needs more than the agent at work can do
+                self.production.change(|video| mark_unread(video, message.at));
+                return Ok(false);
+            };
+            let message::Beside { changes_words, changes_pictures, chosen } = beside;
             if changes_pictures {
-                let request = self.request_of(&message, &[TemplatePart::Look]).await?;
+                let request = self.request_of(&message, &[TemplatePart::Look]).await?
+                    + &talk::meaning(chosen.as_ref(), "edit_visuals");
                 let told = self.production.tell_agent(format!("The person just wrote while you work:\n{request}\n\nDo the part about pictures now, then carry on. Ignore anything about the narration, the app is handling it."));
                 is_left = !told
                     && self.production.change(|video| {
@@ -518,10 +534,11 @@ impl Maker {
                     });
             }
             if changes_words {
-                let request = self.request_of(&message, &[TemplatePart::Story]).await?;
+                let request = self.request_of(&message, &[TemplatePart::Story]).await?
+                    + &talk::meaning(chosen.as_ref(), "edit_script");
                 self.change_script(&request, is_drawing).await?;
-            } else if changes_pictures && !is_drawing && !is_left {
-                self.say("Noted. I'll follow it when I draw.");
+            } else if changes_pictures && !is_drawing && !is_left && !is_answered(chosen.as_ref()) {
+                self.say(message::FOR_LATER);
             }
             if is_left {
                 self.production.change(|video| mark_unread(video, message.at));
@@ -546,6 +563,10 @@ impl Maker {
         });
         Ok(())
     }
+}
+
+fn is_answered(chosen: Option<&Map<String, Value>>) -> bool {
+    chosen.is_some_and(|chosen| chosen.contains_key("answer"))
 }
 
 /// The voice says something else now. When there are pictures, only their times will change.

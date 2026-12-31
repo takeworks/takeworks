@@ -85,7 +85,7 @@ function MessageBubble({ L, i, p, ref }: { L: Message[]; i: number; p: Video; re
   const m = L[i]
   if (!m.me) {
     const tr = L[i - 1], head = !tr || !!tr.me || (tr.agent ?? "") !== (m.agent ?? ""), after = L.slice(i + 1).find((x) => x.me), last = p.waiting === "script" && !L.slice(i + 1).some((x) => x.ai || x.me)
-    return m.ask || last ? <Question m={m} head={head} current={last && !p.running} answered={after?.text} ref={ref} /> : <Reply m={m} head={head} ref={ref} />
+    return m.ask || last ? <Question m={m} head={head} current={last && !p.running} answered={after?.text} ref={ref} /> : <Reply m={m} head={head} next={i === L.length - 1 && !p.running} ref={ref} />
   }
   return (
     <div className="me" ref={ref as React.Ref<HTMLDivElement>}>

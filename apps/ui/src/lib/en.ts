@@ -174,6 +174,7 @@ export const SERVER_TEXT: Record<string, string> = {
  "Đã dừng": "Stopped",
  "Tôi đọc lại và thấy không có câu nào cần đổi.": "I read it again and no line needs to change.",
  "Tôi ghi lại rồi, lúc vẽ sẽ làm theo.": "Noted. I'll follow it when I draw.",
+ "Tới phần hình tôi sẽ vẽ đúng như vậy.": "I'll draw it that way as soon as I get to the pictures.",
  "Tôi bỏ lượt sửa này, vì không làm được mà vẫn giữ nguyên cảnh đã khóa: {0}. Muốn sửa thì bạn mở khóa cảnh đó rồi nhắn lại.": "I dropped this edit because it could not be done without changing a locked scene: {0}. Unlock that scene and message me again if you want it.",
  "Hình giữ nguyên, chỉ tiếng động đổi. Bạn nghe lại giúp, không ưng thì bấm lùi một bản.": "The picture is the same. Only the sound effects changed. Have a listen, and go back one version if you don't like it.",
  "Máy so lại thì các cảnh trông vẫn y như trước, có thể chỗ sửa quá nhỏ. Bạn xem lại giúp.": "The scenes look the same as before. The change may be too small to detect, so please take a look.",

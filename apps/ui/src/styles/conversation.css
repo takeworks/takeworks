@@ -26,3 +26,8 @@
 .studio .tl_{font-size:13px;line-height:20px}
 /* The first screen has two more buttons in its row, so a narrow box keeps only the logo of the model. */
 @container(max-width:380px){.start .nmc_>span:not(.brandIcon_){display:none}.start .ask .row{gap:0}}
+/* messages to click instead of typing, below the last reply */
+.next_{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.next_ button{display:grid;gap:2px;max-width:100%;padding:8px 12px;border:0;border-radius:12px;background:var(--raised);box-shadow:inset 0 0 0 1px var(--line);color:inherit;font:inherit;text-align:left;cursor:pointer;animation:next_ .24s var(--ease) backwards;transition:background var(--quick,.12s) var(--ease),transform var(--quick,.12s) var(--ease)}
+.next_ button:nth-child(2){animation-delay:40ms}.next_ button:nth-child(3){animation-delay:80ms}.next_ b{font-size:13px;line-height:18px;font-weight:500}.next_ small{font-size:12px;line-height:16px;color:var(--mfg)}
+.next_ button:hover{background:color-mix(in srgb,var(--raised) 88%,var(--fg))}.next_ button:active{transform:scale(.98)}.next_ button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}.next_ button:disabled{opacity:.5;cursor:default}
+@keyframes next_{from{opacity:0;transform:translateY(4px)}}@media (prefers-reduced-motion:reduce){.next_ button{animation:none;transition:none}}

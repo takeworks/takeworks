@@ -11,7 +11,7 @@ use takeworks_prompts::list_footage;
 use takeworks_sources::{Source, is_youtube, links};
 use takeworks_video::{Message, StepName, Taste, Video, Waiting};
 
-use super::{Maker, Question, cut::clock, reset};
+use super::{Maker, Question, cut::clock, reset, talk::said_before};
 use crate::{
     Error, Result, answer,
     text::{bare, counted, cut},
@@ -504,7 +504,10 @@ impl Maker {
     ) -> Result<Option<Map<String, Value>>> {
         let full = cut(&self.full_request().await?, 3000);
         let video = self.video();
-        let about = |words: &str| Regex::new(words).is_ok_and(|words| words.is_match(&request.to_lowercase()));
+        let before = said_before(&video, message.at);
+        // "the second one" is about a voice when the voices were just named
+        let words_of_all = format!("{before}{request}").to_lowercase();
+        let about = |words: &str| Regex::new(words).is_ok_and(|words| words.is_match(&words_of_all));
         let (mut voices, mut tracks) = (Vec::new(), Vec::new());
         let asks_music = about("nhạc|music|song|bài hát|soundtrack");
         if !video.is_cut && !video.is_beat && !video.recorded && about("giọng|voice|narrat") {
@@ -518,7 +521,7 @@ impl Maker {
         let has_free_voice = !video.language().is_english();
         let mut tools: Vec<(&str, String)> = vec![(
             "answer",
-            "They only ask or chat and nothing needs changing. Write a short answer that is true to the state above."
+            "What you say to them. Nothing needs changing: a real answer to what they asked, true to the state above. Together with other tools: one short sentence on what you are about to do. Never only that you noted or understood it."
                 .into(),
         )];
         if video.is_beat {
@@ -556,7 +559,7 @@ impl Maker {
                     format!("Change WHO reads. Write the id of the best voice{free}. Voices: {}", json!(voices)),
                 ));
             }
-            if about("nhạc|music|song|bài hát|soundtrack") {
+            if asks_music {
                 let list: Vec<_> = tracks.iter().map(|t| json!({"code": t.code, "name": t.name})).collect();
                 tools.push(("change_music", format!("Change the background music. Write the id of the track, or the mood of a new piece the app writes: {}, or \"auto\" for a new piece in any mood. Tracks: {}", MOODS.map(|(mood, fits)| format!("{mood} ({fits})")).join(", "), json!(list))));
             }
@@ -582,10 +585,14 @@ impl Maker {
 State:
 {state}
 
-The person just wrote:
+{before}The person just wrote:
 <message>{request}</message>
 Choose the tools that do EXACTLY what this message asks, nothing more. Several are fine. Tools:
-{list}JSON: keys are tool names, values are strings: the part of the request meant for that tool, keeping their meaning, their details and their language. Example {{"edit_visuals": "..."}}. Write "answer" in {language}."#
+{list}How to think
+- Read the message together with the conversation. When they agree to something you offered, pick one of your choices or answer your question, DO that now: choose its tool and write out in full what it means, because whoever does the work sees only your words.
+- "answer" alone ends your turn and nothing happens after it. So "I will", "let me" or "now I" (Vietnamese "mình sẽ", "để mình") is only allowed there when the tool that does it is in this same JSON. When they only ask what you think, say what you COULD change (Vietnamese "mình có thể") and leave the choice to them.
+- When they leave it to you, or say it is not good without saying how, decide yourself what would improve it most and write that concretely in the tool. Ask only when a wrong guess would ruin what they have, and then ask one question with an example.
+JSON: keys are tool names, values are strings: the part of the request meant for that tool, keeping their meaning, their details and their language. Example {{"edit_visuals": "..."}}. Write "answer" in {language}."#
         );
         let Ok(Some(answer)) = self.ask_object(Question::short(90), &prompt).await else { return Ok(None) };
         let known = |name: &str| tools.iter().any(|(tool, _)| *tool == name);
@@ -598,9 +605,6 @@ Choose the tools that do EXACTLY what this message asks, nothing more. Several a
         }
         if let Some(taste) = chosen.remove("remember") {
             self.offer_to_remember(message, taste.as_str().unwrap_or_default());
-        }
-        if chosen.len() > 1 {
-            chosen.remove("answer");
         }
         let is_voice = |id: &str| voices.iter().any(|voice| voice.id == id) || id == "free" && has_free_voice;
         let is_music = |code: &str| code == "auto" || is_mood(code) || tracks.iter().any(|track| track.code == code);
@@ -684,7 +688,9 @@ How to think
 - Do they want to see the actual people and pictures of the original video, or a NEW video that retells, explains or illustrates? Read their words closely.{hint}
 - The order in "calls" is the order they run. When you need to see a result before you know the next step, set "view": true and the app asks you again. If the path is clear, leave it out, it is faster.
 - After an ERROR line, take another way; never repeat the same call. If no way is left, leave "calls" empty and ask one question in "ask".
-- Also ask when the request is so thin that going on would be blind guessing. Otherwise decide yourself and do not ask.
+- No reference, example or source? Think it up yourself: choose the angle, the story and the look, tell them in "say" what you chose, and go on. They can change it afterwards.
+- When a search found nothing, go on without it: use what they wrote and what is commonly known, and leave out numbers, dates, quotes and claims you cannot support.
+- Ask only when the video would have to state facts about their own product, person or event that nobody can look up, or when there is no subject at all.
 - "music": the mood of the background music the app will write, the one that fits this subject best: {}.
 - "say": one or two plain {language} sentences telling them what you understood and how you will do it. No tool names, no em dashes. "ask" is in the same language.
 JSON: {{"say": "...", "calls": [{{"tool": "...", "input": {{"instructions": ""}}, "view": false}}], "music": "...", "ask": ""}}"#,

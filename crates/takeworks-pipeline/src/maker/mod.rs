@@ -39,6 +39,7 @@ mod sources;
 mod sped;
 mod spill;
 mod swap;
+mod talk;
 #[cfg(all(test, unix))]
 mod tests;
 mod timeline;

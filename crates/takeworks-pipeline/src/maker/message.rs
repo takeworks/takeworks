@@ -9,7 +9,7 @@ use takeworks_page::{captions::CaptionStyle, looks::Look};
 use takeworks_prompts::{MentionScope, TemplatePart, describe_mentions, message_request};
 use takeworks_video::{Message, MusicChoice, Request, Score, StepName, StepState, Waiting};
 
-use super::{Maker, plan::is_mood, reset, voice};
+use super::{Maker, plan::is_mood, reset, talk::meaning, voice};
 use crate::{Result, outside::is_free, production::now};
 
 const BOTH: [TemplatePart; 2] = [TemplatePart::Story, TemplatePart::Look];
@@ -17,6 +17,9 @@ const BOTH: [TemplatePart; 2] = [TemplatePart::Story, TemplatePart::Look];
 const SAFE_ZONE: &str = "safezone";
 /// What has to be done again for another voice or other music.
 pub(super) const SOUND: [StepName; 3] = [StepName::Voice, StepName::Check, StepName::Export];
+
+/// Said when the pictures of a wish are still to be drawn.
+pub(super) const FOR_LATER: &str = "I'll draw it that way as soon as I get to the pictures.";
 
 /// An agent that waits before it finishes. It goes on when this is dropped.
 pub(super) struct Held(pub(super) Option<Arc<Inbox>>);
@@ -44,6 +47,14 @@ fn wish<'a>(chosen: &'a Map<String, Value>, tool: &str) -> Option<&'a str> {
 
 fn without_templates(message: &Message, text: String) -> Message {
     Message { text, templates: Vec::new(), ..message.clone() }
+}
+
+/// What a message changes while other work goes on.
+pub(super) struct Beside {
+    pub(super) changes_words: bool,
+    pub(super) changes_pictures: bool,
+    /// What the agent understood, when it was asked.
+    pub(super) chosen: Option<Map<String, Value>>,
 }
 
 /// What the app draws by itself among the templates of a message.
@@ -85,11 +96,36 @@ impl Maker {
         let (mut words, mut pictures) = parts_of(&message.templates);
         let text = self.untagged(message).await?;
         if !text.is_empty() || !message.notes.is_empty() {
-            let request = self.request_of(&without_templates(message, text), &BOTH).await?;
+            let request = self.request_in_talk(&without_templates(message, text), &BOTH).await?;
             let sorted = self.sort_message(&request).await;
             (words, pictures) = (words | sorted.0, pictures | sorted.1);
         }
         Ok((words, pictures))
+    }
+
+    /// What a message changes that comes in while the voice is recorded or an agent draws. A question is answered
+    /// right away. `None`: it asks for something that has to wait until that work is done.
+    pub(super) async fn sort_beside(&self, message: &Message) -> Result<Option<Beside>> {
+        if message.templates.is_empty() && !message.text.is_empty() {
+            let request = self.request_of(message, &BOTH).await?;
+            if let Some(chosen) = self.choose_for_message(message, &request).await? {
+                let is_wished = |tool| wish(&chosen, tool).is_some();
+                let is_known = |tool: &String| ["answer", "edit_script", "edit_visuals"].contains(&tool.as_str());
+                if !chosen.keys().all(is_known) {
+                    return Ok(None);
+                }
+                if let Some(answer) = wish(&chosen, "answer") {
+                    self.say(answer);
+                }
+                return Ok(Some(Beside {
+                    changes_words: is_wished("edit_script"),
+                    changes_pictures: is_wished("edit_visuals"),
+                    chosen: Some(chosen),
+                }));
+            }
+        }
+        let (changes_words, changes_pictures) = self.sort(message).await?;
+        Ok(Some(Beside { changes_words, changes_pictures, chosen: None }))
     }
 
     async fn drawn_by_app(&self, templates: &[ChosenTemplate]) -> Result<Drawn> {
@@ -129,19 +165,23 @@ impl Maker {
         if let Some(tools) = chosen.as_ref().filter(|_| message.templates.is_empty()) {
             if let Some(answer) = wish(tools, "answer") {
                 self.say(answer);
-                return Ok(());
+                if tools.len() == 1 {
+                    return Ok(());
+                }
             }
             if ["cut_from_source", "redo", "download_segment", "download_footage"]
                 .iter()
                 .any(|tool| wish(tools, tool).is_some())
             {
-                return self.take_another_way(&message);
+                return self.take_another_way(&message, tools);
             }
         }
         if self.apply_drawn_templates(&message, text.is_empty(), &extra).await? {
             return Ok(());
         }
-        let request = self.request_of(&message, &[TemplatePart::Look]).await? + &extra;
+        let request = self.request_of(&message, &[TemplatePart::Look]).await?
+            + &meaning(chosen.as_ref(), "edit_visuals")
+            + &extra;
         if is_beat {
             let chosen = chosen.unwrap_or_else(|| json!({"recut": request}).as_object().cloned().unwrap_or_default());
             self.change_sound(&chosen).await?;
@@ -186,7 +226,9 @@ impl Maker {
             changes_words = true;
         }
         if changes_words {
-            let request = self.request_of(&message, &[TemplatePart::Story]).await? + &extra;
+            let request = self.request_of(&message, &[TemplatePart::Story]).await?
+                + &meaning(Some(&chosen), "edit_script")
+                + &extra;
             self.change_script(&request, false).await?;
         }
         if !changes_pictures {
@@ -201,8 +243,8 @@ impl Maker {
         });
         if changes_pictures {
             self.change_pictures(&message, &request).await?;
-        } else if !changes_words {
-            self.say("Noted. I'll follow it when I draw.");
+        } else if !changes_words && wish(&chosen, "answer").is_none() {
+            self.say(FOR_LATER);
         }
         Ok(())
     }
@@ -233,7 +275,9 @@ impl Maker {
     }
 
     /// The user wants another kind of video, so everything is planned again.
-    fn take_another_way(&self, message: &Message) -> Result<()> {
+    fn take_another_way(&self, message: &Message, chosen: &Map<String, Value>) -> Result<()> {
+        let understood: String =
+            chosen.keys().filter(|tool| *tool != "answer").map(|t| meaning(Some(chosen), t)).collect();
         if self.production.read(|video| video.steps.is_done(StepName::Visuals)) {
             self.keep_version()?;
         }
@@ -243,7 +287,8 @@ impl Maker {
             video.chosen_tools.clear();
             video.failures.clear();
             video.visual_instructions.clear();
-            video.idea += &format!("\n\nThey added, and this counts more than the idea above: {}", message.text);
+            video.idea +=
+                &format!("\n\nThey added, and this counts more than the idea above: {}{understood}", message.text);
             reset(video, &StepName::USUAL);
         });
         Ok(())

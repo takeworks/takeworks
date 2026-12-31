@@ -17,6 +17,7 @@ mod at_once;
 mod follow;
 mod killed;
 mod late_footage;
+mod talk;
 
 const TITLE: &str = "Why Ice Floats";
 const NARRATION: &str = "Ice is lighter than the water it came from. Its tiny parts stand further apart when they freeze. \

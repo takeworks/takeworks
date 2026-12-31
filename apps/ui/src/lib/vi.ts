@@ -121,6 +121,7 @@ export const UI: Record<string, string> = {
   "{0} step(s)": "{0} việc",
   "Could not copy. Select the text and copy it by hand": "Không chép được, bạn bôi đen rồi chép tay nhé",
   "Agent reply": "Agent trả lời",
+  "Suggestions": "Gợi ý",
   "Copied": "Đã chép",
   "Copy reply": "Chép câu trả lời",
   "Show more": "Xem thêm",

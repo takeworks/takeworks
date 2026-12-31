@@ -57,11 +57,19 @@ function Frame({ m, head, copy, children, ref }: { m: Message; head: boolean; co
     </article>
   )
 }
-export function Reply({ m, head, ref }: { m: Message; head: boolean; ref?: Ref<HTMLElement> }) {
+/** What could come next, to click instead of typing. A click sends it as the user's own message. */
+function Suggestions({ L }: { L: NonNullable<Message["choices"]> }) {
+  const [sent, setSent] = useState(false)
+  const send = async (text: string) => { setSent(true); if (!(await work("message", { text, notes: [], pictures: [] }))) setSent(false) }
+  return <div className="next_" role="group" aria-label={$t`Suggestions`}>{L.map((c) => <button type="button" key={c.name} disabled={sent} onClick={() => send(c.name)}><b>{c.name}</b>{c.captions && <small>{c.captions}</small>}</button>)}</div>
+}
+/** next: this is the last word and nobody is at work, so its suggestions can be clicked. */
+export function Reply({ m, head, next, ref }: { m: Message; head: boolean; next?: boolean; ref?: Ref<HTMLElement> }) {
   const s = messageText(m), i = foldPoint(s), [open, setOpen] = useState(false)
   return <Frame m={m} head={head} copy={s} ref={ref}>
     <RichText s={i < 0 || open ? s : s.slice(0, i)} />
     {i >= 0 && <Button variant="quiet" size="xs" aria-expanded={open} onClick={() => setOpen(!open)} className="showMore_">{open ? $t`Collapse` : $t`Show more`}</Button>}
+    {next && !!m.choices?.length && <Suggestions L={m.choices} />}
   </Frame>
 }
 
