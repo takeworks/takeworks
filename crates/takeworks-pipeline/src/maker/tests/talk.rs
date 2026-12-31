@@ -80,3 +80,25 @@ async fn an_answer_to_the_first_question_keeps_the_question() {
     );
     assert!(video.steps.is_done(StepName::Export));
 }
+
+#[tokio::test]
+async fn an_answer_after_a_failed_drawing_gets_it_drawn() {
+    let studio = Studio::open();
+    let calls = json!([{"tool": "no_voice", "input": {}}]);
+    studio.rule("decide YOURSELF which to use", &json!({"say": "", "calls": calls}).to_string(), "");
+    // the agent draws nothing, and then asks instead of trying again
+    studio.rule("index.html", "I could not draw it.", "");
+    let question = json!({"say": "", "calls": [], "ask": "Shall I draw the cat myself?"}).to_string();
+    studio.rule("ERROR: draw", &question, "");
+    let maker = studio.new_video(|new| new.choices = None).await;
+    let video = studio.finish(&maker).await;
+    assert_eq!(video.waiting, Some(Waiting::Start), "{:?}", video.error);
+    assert!(video.steps.is_done(StepName::Script) && !video.steps.is_done(StepName::Visuals));
+
+    studio.rule("index.html", "I drew a cat.", &format!("echo '{PAGE}' > \"$web/index.html\""));
+    studio.rule("The person just wrote", &json!({"answer": "I will draw the cat."}).to_string(), "");
+    send(&maker, "message", json!({"text": "yes"})).await;
+    let video = studio.finish(&maker).await;
+    assert_eq!((video.waiting, video.error), (None, None));
+    assert!(video.steps.is_done(StepName::Export), "it only promised to draw: {:?}", video.messages);
+}

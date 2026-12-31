@@ -166,7 +166,12 @@ impl Maker {
                 }
                 let step = steps(video).into_iter().find(|step| !video.steps.is_done(*step));
                 let may_read = can_read(video) && step != Some(StepName::Check);
-                (step, may_read.then(|| take_messages(video)).flatten())
+                let taken = may_read.then(|| take_messages(video)).flatten();
+                // a step failed and the agent asked instead of trying again: with the answer the work goes on
+                if taken.is_some() && video.fill_in_skill.is_none() {
+                    video.waiting.take_if(|waiting| *waiting == Waiting::Start);
+                }
+                (step, taken)
             });
             if let Some(taken) = taken {
                 self.read_messages(taken).await?;
