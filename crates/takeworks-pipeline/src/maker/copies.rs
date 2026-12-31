@@ -97,7 +97,7 @@ impl Maker {
             let folder = self.production.folder();
             let name = clip.clone();
             if let Err(e) = busy(move |stop| Ok(copy_light(&folder, &name, stop)?)).await {
-                eprintln!("{clip} has no light copy: {e:?}");
+                takeworks_video::diagnostic!("{clip} has no light copy: {e:?}");
             }
         }
     }
