@@ -32,9 +32,16 @@ pub(super) fn arguments(task: &Task, session: Option<&str>) -> Vec<String> {
     let effort = format!("model_reasoning_effort=\"{}\"", task.effort);
     let sandbox = format!("sandbox_mode=\"{}\"", if task.may_edit { "workspace-write" } else { "read-only" });
     all.extend(["-c", &effort, "-c", &sandbox, "-c", "approval_policy=\"never\""]);
+    all.extend(windows_sandbox(task.may_edit, cfg!(windows)));
     all.extend(session);
     all.push("-");
     all.into_iter().map(str::to_owned).collect()
+}
+
+/// On Windows Codex may only read, whatever `sandbox_mode` says, until one of its sandboxes is chosen. The user's
+/// choice stays out with their configuration. This is the one that needs no administrator.
+fn windows_sandbox(may_edit: bool, is_windows: bool) -> &'static [&'static str] {
+    if may_edit && is_windows { &["-c", "windows.sandbox=\"unelevated\""] } else { &[] }
 }
 
 /// Reads what it prints.
@@ -106,5 +113,16 @@ impl Reader for Codex {
     fn answer(&self) -> Result<String, Failure> {
         let answer = self.last.trim();
         if self.is_done && !answer.is_empty() { Ok(answer.to_owned()) } else { Err(Failure::Said(self.error.clone())) }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn it_can_write_the_page_on_windows() {
+        assert_eq!(windows_sandbox(true, true), ["-c", "windows.sandbox=\"unelevated\""]);
+        assert!(windows_sandbox(false, true).is_empty() && windows_sandbox(true, false).is_empty());
     }
 }
