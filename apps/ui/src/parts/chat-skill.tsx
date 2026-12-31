@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { chatSkill, dismiss, insertSkill, listen, isReading } from "@/lib/chat-skill"
 import { useStore } from "@/lib/store"
 import { $t } from "@/lib/i18n"
+import { ReportButton } from "./problem-report"
 import { TemplateEditor } from "./template-editor"
 import "./chat-skill.css"
 
@@ -40,6 +41,7 @@ export function SkillReply({ box, retry, scroll }: { box: string; retry: () => v
     </>}
     {!card.step && <div>
       {(card.retry || card.resubmit) && <button className="sub sm" onClick={card.retry ?? retry}>{$t`Try again`}</button>}
+      {card.error && <ReportButton />}
       {m && <><button className="sub sm" onClick={() => edit(true)}>{$t`View and edit`}</button>
         <button className="primary sm" onClick={() => insertSkill(box, m.name)}>{$t`Use this skill`}</button></>}
       <button className="gh sm" onClick={() => dismiss(box)}>{$t`Close`}</button>

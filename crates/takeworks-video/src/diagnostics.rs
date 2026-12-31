@@ -569,9 +569,9 @@ mod tests {
         assert!(!masked.contains("Bob") && !masked.contains("wheel"));
         assert!(masked.contains("clip.mp4") && masked.contains("105K"));
 
-        let named = hide_with_names("owner is HowzNguyen, uppercase HOWZNGUYEN, partial xhowznguyenx", &["howznguyen"]);
-        assert!(!named.contains("HowzNguyen") && !named.contains("HOWZNGUYEN"));
-        assert!(named.contains("xhowznguyenx"));
+        let named = hide_with_names("owner is LinhTran, uppercase LINHTRAN, partial xlinhtranx", &["linhtran"]);
+        assert!(!named.contains("LinhTran") && !named.contains("LINHTRAN"));
+        assert!(named.contains("xlinhtranx"));
 
         // Short or common names stay intact so normal logs are not corrupted.
         let untouched = hide_with_names("admin user root home ab failed", &["admin", "user", "root", "home", "ab"]);
