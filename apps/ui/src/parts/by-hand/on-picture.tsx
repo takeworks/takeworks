@@ -10,6 +10,7 @@ import { isStill, poseAt, type Pose, type Values } from "@/lib/moves"
 import { usePicture } from "@/lib/lettering"
 import { useTimeValue, type PlayClock } from "@/lib/playback-clock"
 import { clicked, clickedSize, clickedTurn, halfOf, linesOf, reachable, SIZES, upright } from "@/lib/pull"
+import { usePreview } from "@/lib/preview"
 import { FPS, nameOf, type Look, type Placed } from "@/lib/timeline"
 import type { Video } from "@/lib/types"
 import { $t } from "@/lib/i18n"
@@ -35,6 +36,7 @@ export const fillAgain = (L: Placed[]) => edit({ do: "set", ids: L.map((x) => x.
 export function OnPicture({ p, L, clock, ref }: { p: Video; /** what can be selected on the picture */ L: Placed[]; clock: PlayClock; ref: Ref<Grips> }) {
   const box = useRef<HTMLDivElement>(null), frame = useRef<HTMLDivElement>(null), hold = useRef<Hold | null>(null), rest = useRef(0), k = aspectOf(p)
   const [guide, setGuide] = useState<{ x: number | null; y: number | null }>({ x: null, y: null }), [room, setRoom] = useState({ w: 0, h: 0, l: 0, t: 0, r: 0, b: 0 })
+  const sight = usePreview((s) => `${s.zoom} ${s.x} ${s.y}`)
   const picked = useEditor((s) => s.picked), typing = useEditor((s) => s.typing), isCropping = useEditor((s) => !!s.cropping), now = useTimeValue(clock, () => (clock.current ? -1 : Math.floor(clock.t * FPS + 0.001)))
   const x = picked.length === 1 && !isCropping ? L.find((y) => y.id === picked[0] && y.id !== typing && y.start <= now && now < y.end && y.file.copy !== "failed") : undefined
   const letters = usePicture(p, x?.text), pose = x && poseAt(x, now - x.start), unit = Math.min(k.w, k.h) / 1080, room_ = x?.shape && roomOf(x.shape), size = !x ? null : room_ ? { w: room_.w * unit, h: room_.h * unit } : x.text ? letters && { w: (letters.w * x.text.size) / letters.size, h: (letters.h * x.text.size) / letters.size } : sizeOf(x, k)
@@ -46,7 +48,7 @@ export function OnPicture({ p, L, clock, ref }: { p: Video; /** what can be sele
     const o = new ResizeObserver(f)
     o.observe(e); o.observe(view)
     return () => o.disconnect()
-  }, [])
+  }, [sight])
 
   const begin = (X: number, Y: number, part: Placed, grip: Grip, moved = false, soft = false) => {
     done(true)

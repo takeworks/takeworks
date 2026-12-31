@@ -5,8 +5,9 @@ use std::{
     sync::atomic::{AtomicBool, Ordering},
 };
 
+use serde_json::{Value, json};
 use takeworks_library::FootageKind;
-use takeworks_media::{Copied, Whole, mark_copies};
+use takeworks_media::{Copied, Whole, copy_light, light_file, mark_copies};
 use takeworks_timeline::{Copy, Kind, Media};
 
 use super::{
@@ -17,6 +18,8 @@ use crate::{Desk, Result, work::busy};
 
 /// How much more has to be done before it is told again.
 const STEP: f64 = 0.02;
+/// Where it is kept that light copies are being made. The lanes come before it.
+const LIGHT: usize = 2;
 
 /// Sounds and photos take a moment, so they do not wait for the videos.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -68,6 +71,43 @@ impl Maker {
                 }
             });
         }
+    }
+
+    /// The clips that have a light copy for the preview, and how many still wait for one. Asking starts the work.
+    pub fn light_copies(&self) -> Value {
+        let folder = self.production.folder();
+        let (ready, missing): (Vec<_>, Vec<_>) =
+            self.finished_clips().into_iter().partition(|clip| light_file(&folder, clip).is_file());
+        let is_free = |maker: &Self| !maker.production.is_copying[LIGHT].swap(true, Ordering::SeqCst);
+        if !missing.is_empty() && is_free(self) {
+            let (maker, clips) = (self.clone(), missing.clone());
+            tokio::spawn(async move {
+                tokio::select! {
+                    () = maker.production.stop_copies.notified() => {}
+                    () = maker.copy_lightly(clips) => {}
+                }
+                maker.production.is_copying[LIGHT].store(false, Ordering::SeqCst);
+            });
+        }
+        json!({"ready": ready, "left": missing.len()})
+    }
+
+    async fn copy_lightly(&self, clips: Vec<String>) {
+        for clip in clips {
+            let folder = self.production.folder();
+            let name = clip.clone();
+            if let Err(e) = busy(move |stop| Ok(copy_light(&folder, &name, stop)?)).await {
+                eprintln!("{clip} has no light copy: {e:?}");
+            }
+        }
+    }
+
+    fn finished_clips(&self) -> Vec<String> {
+        self.production.read(|video| {
+            let media = video.timeline.known().map(|timeline| timeline.media.as_slice()).unwrap_or_default();
+            let films = media.iter().filter(|media| media.kind == Kind::Video && media.copy == Copy::Ready);
+            films.map(|media| media.clip.clone()).collect()
+        })
     }
 
     fn is_copying(&self, lane: Lane) -> &AtomicBool {

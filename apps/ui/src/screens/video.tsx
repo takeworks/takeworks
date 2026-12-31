@@ -59,7 +59,7 @@ export function VideoScreen() {
   const marks = useRef<Marks>({})
   useExportNotice(p)
   useLayoutEffect(() => putMarks(root.current, marks.current), [])
-  useEffect(() => () => { left.set(p.id, clock.t); clock.off() }, [])
+  useEffect(() => () => { left.set(p.id, clock.t); clock.close() }, [])
   const toward = useCallback((k: string | null) => root.current?.querySelectorAll<HTMLElement>(".pin,.nb").forEach((e) => e.classList.toggle("toward", !!k && e.dataset.n === k)), [])
   if (byHand && !known) return <div className="he heOld"><p>{$t`This video was edited with a newer version of TakeWorks. Update the app to open it here.`}</p></div>
   const frame: Frame = { p, view, clock, root, marks, slot, time, connected, floating: floating && !away, setAbout }

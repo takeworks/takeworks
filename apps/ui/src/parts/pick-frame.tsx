@@ -4,6 +4,8 @@ import { deselect, isFixed, manual_edits, pickAt, change, readEdits, undoEdit, i
 import type { TimeSource } from "@/lib/playback-clock"
 import type { Note } from "@/lib/types"
 import { useStore, view } from "@/lib/store"
+import { editor } from "@/lib/editor"
+import { preview, startPan } from "@/lib/preview"
 import { $t } from "@/lib/i18n"
 
 /** Where the box for a note opens. It never covers the area it is about. `f`: window pixels for each pixel of the video. */
@@ -35,6 +37,7 @@ export function PickFrame({ aspect, kh, dh, studio, only, ask, back, grab }: { /
     const k = drag.current
     if (!k) return
     const draws = Number.isNaN(k.center.x)
+    if (draws && !only && !k.go && !e.altKey && preview().zoom > 1 && !readEdits().item && !editor().picked.length) { if (Math.hypot(e.clientX - k.X, e.clientY - k.Y) > 4) { drag.current = null; startPan({ clientX: k.X, clientY: k.Y }); if (k.played) dh.play() } return }
     if (draws && grab && !k.go && !e.altKey) { if (Math.hypot(e.clientX - k.X, e.clientY - k.Y) > 4) { drag.current = null; grab(k.X, k.Y) } return }
     if (!k.go && Math.hypot(e.clientX - k.X, e.clientY - k.Y) < (draws ? 8 : 4)) return
     if (!k.go && draws) deselect()

@@ -4,7 +4,7 @@ import { hasText, aspectOf } from "@/lib/aspect"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { hasVisuals, useCut } from "@/lib/video-kind"
-import { mmss } from "@/lib/format"
+import { mmss, precise } from "@/lib/format"
 import { C, setDigits, animate, appear, N, leave, still } from "@/lib/motion"
 import { useTime } from "@/lib/playback-clock"
 import { closeTooltip } from "@/lib/tooltips"
@@ -23,6 +23,8 @@ import { VideoFrame } from "@/parts/video-frame"
 import { ResizeHandle } from "@/parts/resize-handle"
 import { Timeline } from "@/parts/timeline"
 import { PlayerBar } from "@/parts/player-bar"
+import { stepPicture, ZoomBox } from "@/parts/preview-tools"
+import { FPS } from "@/lib/timeline"
 import { useNote } from "@/parts/use-note"
 import { useReview } from "@/parts/review-bar"
 import { $t } from "@/lib/i18n"
@@ -47,7 +49,7 @@ export function Workspace({ frame, why }: { frame: Frame; why: string }) {
   useLayoutEffect(() => { if (cutNow) dh.nap(cutNow.audio, cutNow.D); else dh.a.pause() }, [cutNow])
   frame.time.current = () => { const { item, box: h } = readEdits(); return { a: +dh.t.toFixed(2), ...(item && h ? { x: Math.round(h.x + h.w / 2), y: Math.round(h.y + h.h / 2) } : {}) } }
   useEffect(() => { const seek = (e: Event) => dh.mentions((e as CustomEvent<number>).detail); addEventListener("seek-to", seek); return () => removeEventListener("seek-to", seek) }, [])
-  useTime(dh, () => { if (cutNow) setDigits(tm.current, `${mmss(dh.t)} / ${mmss(cutNow.D)}`, dh.current ? 99 : 0) })
+  useTime(dh, () => { if (cutNow) setDigits(tm.current, `${precise(Math.floor(dh.t * FPS + 0.001) / FPS)} / ${mmss(cutNow.D)}`, 0) })
   const head = useRef(true), oldCard = useRef(card)
   useLayoutEffect(() => { if (!head.current && card !== oldCard.current && card !== "waiting") appear(ps.current); oldCard.current = card; head.current = false }, [card])
 
@@ -63,7 +65,7 @@ export function Workspace({ frame, why }: { frame: Frame; why: string }) {
     addEventListener("keydown", (e) => {
       const T = e.target as Element
       if (!shortcut.current.installed || T.closest("input,textarea,[contenteditable]") || e.metaKey || e.ctrlKey || e.altKey) return
-      if (e.key === " " && !T.closest("button,a,summary")) { e.preventDefault(); if (!e.repeat) dh.play() } else if (e.repeat) return
+      if (e.key === " " && !T.closest("button,a,summary")) { e.preventDefault(); if (!e.repeat) dh.play() } else if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && read().view === "chat" && !e.defaultPrevented && !T.closest("[role=slider],[role=separator],[role=tab],[role=radio],[role=menu]")) { e.preventDefault(); stepPicture(dh, (e.key === "ArrowRight" ? 1 : -1) * (e.shiftKey ? FPS : 1)) } else if (e.repeat) return
       else if (e.code === "KeyK" && read().view === "studio") shortcut.current.lock(); else if (e.code === "KeyB") number(true); else if (e.code === "KeyC" && read().view === "chat") shortcut.current.only(); else if (e.code === "KeyF" && read().view === "chat") shortcut.current.volume(); else if (e.key === "Escape") shortcut.current.escape()
     }, o)
     addEventListener("keyup", (e) => { if (e.code === "KeyB" && read().before) number(false) }, o)
@@ -125,13 +127,13 @@ export function Workspace({ frame, why }: { frame: Frame; why: string }) {
           <b className="tn">{studio ? (drawing ? $t`Scenes panel` : $t`Stage`) : installed ? "Video" : $t`Scenes|list`}</b>
           <div className="r"><span className="strip">{duration}</span><button className="gh sm undo" hidden={!installed || !p.undo || !!p.review} disabled={p.running} data-tip={$t`Back to previous version`} aria-label={$t`Back to previous version`} onClick={() => work("undo")}><Icon n="undo" />{$t`Previous`}</button>{installed && !studio && <button type="button" className="sub sm" data-tip={$t`Switch view`} data-shortcut="Tab" onClick={() => view("studio")}><Icon n="shortcut" />{$t`Open Studio`}</button>}</div>
         </header>
-        <div className="cvb">
+        <ZoomBox className="cvb" of={`${p.id} ${frame.view} ${volume}`}>
           <VideoFrame ref={phase} cutNow={cutNow} dh={dh} em={em} hasReview={!!p.review} ask={ask} only={only} manual_edits={studio} kh={kh} asking={asking} />
           <div className="bgl" hidden={!drawing}>{drawing && <ScenePanel ref={board} p={p} count={setCount} />}</div>
           <div className="emp" hidden={installed || drawing}>
             {p.waiting ? <><b>{$t`The agent is waiting for you`}</b>{$t`Once you answer, it works through to a finished video.`}</> : p.running ? <><b>{$t`Nothing drawn yet`}</b>{$t`Scenes show up here as the agent draws them.`}</> : <b>{$t`No picture yet`}</b>}
           </div>
-        </div>
+        </ZoomBox>
         {why && installed && <p className="whyNot" role="note">{why}</p>}
         <PlayerBar D={p.duration || 1} scenes={(p.scenes ?? []).map((c) => ({ a: c.a, picture: c.picture && `/p/${p.id}/shots/${c.picture}?${p.version}` }))} dh={dh} tm={tm} only={only} setOnly={setOnly} passage={passage} setRange={setRange} ask={ask} volume={volume} setLarge={setLarge} hidden={!installed} />
       </section>

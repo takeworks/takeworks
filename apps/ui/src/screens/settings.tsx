@@ -102,8 +102,8 @@ function ThisMac({ c, version: busy, probe, install, runInstall }: ReturnType<ty
 
 const CMD = WINDOWS ? "Ctrl" : "⌘", SHIFT_CMD = WINDOWS ? ["Ctrl", "Shift"] : ["⇧", "⌘"], ALT = WINDOWS ? "Alt" : "⌥", DEL = WINDOWS ? "Del" : "⌫", REDO = WINDOWS ? ["Ctrl", "Y"] : ["⇧", "⌘", "Z"]
 const KEYS: [string, [string[], string][]][] = [
-  [$t`Anywhere in a video`, [[["Tab"], $t`Switch between Chat and Studio`], [["Space"], $t`Play or pause`], [["B"], $t`Hold to see it before the edit`], [["Esc"], $t`Close or deselect`]]],
-  [$t`In Chat`, [[["Enter"], $t`Send`], [["Shift", "Enter"], $t`New line`], [["↑"], $t`Bring back an earlier message`], [["#"], $t`Insert skill`], [["@"], $t`Mention an older video or file`], [["C"], $t`Point at something in the picture`], [["F"], $t`Enlarge the video`]]],
+  [$t`Anywhere in a video`, [[["Tab"], $t`Switch between Chat and Studio`], [["Space"], $t`Play or pause`], [[CMD, $t`Scroll`], $t`Zoom the picture, then drag to move it`], [["B"], $t`Hold to see it before the edit`], [["Esc"], $t`Close or deselect`]]],
+  [$t`In Chat`, [[["Enter"], $t`Send`], [["Shift", "Enter"], $t`New line`], [["↑"], $t`Bring back an earlier message`], [["#"], $t`Insert skill`], [["@"], $t`Mention an older video or file`], [["C"], $t`Point at something in the picture`], [["←", "→"], $t`Back or forward one frame (with Shift: one second)`], [["F"], $t`Enlarge the video`]]],
   [$t`In Studio`, [
     [[CMD, "Z"], $t`Undo`], [REDO, $t`Redo`],
     [["S"], $t`Split at the playhead`], [["["], $t`Start at the playhead`], [["]"], $t`End at the playhead`],

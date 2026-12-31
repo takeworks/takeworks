@@ -89,6 +89,8 @@ const NET = {
   forbidden: <path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4" />,
   open: <path d="M3 7a1 1 0 0 1 1-1h5l2 2h8a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" />,
   play: <path d="M8 5.5v13l10.5-6.5z" />,
+  framePrevious: <><path d="M13.500 6.500 6.500 12l7 5.500z" fill="currentColor" /><path d="M17.500 6.500v11" /></>,
+  frameNext: <><path d="M10.500 6.500 17.500 12l-7 5.500z" fill="currentColor" /><path d="M6.500 6.500v11" /></>,
   file: <path d="M6 3h8l4 4v14H6zM14 3v4h4" />,
   link: <path d="M10 14a4 4 0 0 0 5.700 0l3-3a4 4 0 0 0-5.700-5.700l-1.200 1.200M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1.200-1.200" />,
   wayCut: <><rect x="3" y="6" width="7" height="12" rx="1.500" /><rect x="14" y="6" width="7" height="12" rx="1.500" /></>,

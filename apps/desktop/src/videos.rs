@@ -449,6 +449,7 @@ async fn command(c: &Gateway, id: &str, name: &str, request: Request) -> Reply {
     let input = read_input(request).await?;
     match name {
         "aspect" => return Ok(maker.change_frame(input["aspect"].as_str().unwrap_or_default()).await?.view()),
+        "light" => return Ok(maker.light_copies()),
         "open_video" => system::open_file(&maker.file_to_open()?),
         "reveal_video" => system::reveal(&maker.file_to_open()?),
         "open_package" => system::open_file(&maker.package_folder()?),

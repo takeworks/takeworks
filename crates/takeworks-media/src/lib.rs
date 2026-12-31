@@ -42,7 +42,7 @@ pub use reframe::{Reframe, Segment, Size, reframe};
 pub use shown::mark_copies;
 pub use study::{Study, scene_sheet, study};
 pub use takeworks_programs::Stop;
-pub use whole::{Copied, Whole, expected_bytes, free_clip_name};
+pub use whole::{Copied, Whole, copy_light, expected_bytes, free_clip_name, light_file};
 
 type Result<T, E = Error> = std::result::Result<T, E>;
 

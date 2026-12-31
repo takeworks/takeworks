@@ -170,6 +170,30 @@ impl Whole<'_> {
     }
 }
 
+/// The light copy of a clip, for a computer that stutters: about a fifth of the pixels.
+pub fn light_file(video: &Path, clip: &str) -> PathBuf {
+    clip_file(video, &format!("{clip}-light"), FootageKind::Video)
+}
+
+/// Makes the light copy of a clip from its copy, picture by picture. Only the preview plays it, never the export.
+pub fn copy_light(video: &Path, clip: &str, stop: &Stop) -> Result<()> {
+    let target = light_file(video, clip);
+    let shape = format!(
+        "scale='if(gt(iw,ih),-2,trunc(min(480,iw)/2)*2)':'if(gt(iw,ih),trunc(min(480,ih)/2)*2,-2)',setsar=1,{COPY_TAGS}"
+    );
+    let half = half_of(&target, "mp4");
+    let mut words = arguments!["-i", clip_file(video, clip, FootageKind::Video), "-an", "-vf", shape];
+    // two threads leave the rest of the computer to the preview that plays meanwhile
+    words.extend(arguments!["-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-g", "15", "-threads", "2"]);
+    words.extend(COPY_COLOURS.map(Into::into));
+    words.extend(arguments!["-movflags", "+faststart", &half]);
+    if let Err(e) = run(words, stop, |_| ()) {
+        let _ = fs::remove_file(half);
+        return Err(e);
+    }
+    Ok(fs::rename(half, target)?)
+}
+
 fn run(words: Vec<std::ffi::OsString>, stop: &Stop, hear: impl FnMut(&str) + Send + 'static) -> Result<()> {
     // half an hour of film on a slow computer
     match Run::ffmpeg(words).patience(Duration::from_secs(4 * 3600)).wait_and_hear(stop, hear) {

@@ -5,6 +5,8 @@ import type { Cut } from "@/lib/video-kind"
 import { N, still } from "@/lib/motion"
 import { useTime, useTimeValue, type TimeSource } from "@/lib/playback-clock"
 import { useStore } from "@/lib/store"
+import { preview } from "@/lib/preview"
+import { FPS } from "@/lib/timeline"
 import type { Note } from "@/lib/types"
 import { linkFrame } from "@/lib/edits"
 import { NoteMarks } from "./note-marks"
@@ -32,7 +34,19 @@ export function VideoFrame({ ref, cutNow, dh, em, hasReview, ask, only, kh, manu
     patch({ u1, u2, before, L, back: u1 && u1 !== st.u1 && !L.some((k) => k.code) ? `url(/p/${cutNow!.id}/shots/${picture}?${cutNow!.version})` : st.back })
   } else if (st.before !== before) patch({ ...st, before })
 
-  const send = () => ref.current?.querySelectorAll("iframe").forEach((x) => x.contentWindow?.postMessage({ t: dh.t }, "*"))
+  // A page draws everything anew for each time it gets, so while it plays it gets one for each picture of the video and no more,
+  // or for every other one when it has to be light. The page that is not seen waits until it stands still.
+  const sent = useRef(-1), late = useRef(0)
+  const post = (all: boolean) => ref.current?.querySelectorAll("iframe").forEach((x) => { if (all || x.classList.contains("f2") === !!before) x.contentWindow?.postMessage({ t: dh.t }, "*") })
+  const send = () => {
+    if (dh.current) {
+      const picture = Math.floor(Math.floor(dh.t * FPS + 0.001) / (preview().light ? 2 : 1))
+      if (picture === sent.current) return
+      sent.current = picture
+    } else { sent.current = -1; clearTimeout(late.current); late.current = window.setTimeout(() => { if (!dh.current) post(true) }, 160) }
+    post(false)
+  }
+  useEffect(() => () => clearTimeout(late.current), [])
   useEffect(() => { linkFrame(() => ref.current?.querySelector<HTMLIFrameElement>("iframe.ready:not(.f2,.code)") ?? ref.current?.querySelector<HTMLIFrameElement>("iframe:not(.f2,.code)") ?? null) }, [])
   useTime(dh, send)
   useEffect(() => {

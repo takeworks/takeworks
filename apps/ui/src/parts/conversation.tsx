@@ -25,6 +25,7 @@ import { ModelButton } from "./model-button"
 import { Stuck } from "./stuck"
 import { Permission } from "./permission"
 import { CellButton } from "./cell-button"
+import { ComposerHeight } from "./composer-height"
 import { FootagePicker } from "./footage"
 import { addClips, clipNames } from "@/lib/footage"
 import { useTemplateInput } from "./template-editor"
@@ -231,6 +232,7 @@ function AgentConversation({ p, bar, toward, story, time, about }: { p: Video; b
       </div>
       <form className={`ask cmp${openProject.drop_at ? " drop_at" : ""}`} ref={form} onSubmit={flush}>
         <WorkingGlow on={p.running} />
+        <ComposerHeight />
         {bar}
         {story && !cn.open && <FloatingChatRow p={p} open={cn.openUp} />}
         {pickedItem && <div className="cnm_"><Icon n="only" /><span>{itemName(pickedItem)}</span><button type="button" aria-label={$t`Clear`} onClick={deselect}><Icon n="x" /></button></div>}

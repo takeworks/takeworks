@@ -21,11 +21,12 @@ import { Gap } from "@/parts/common"
 import { EditPanel } from "@/parts/edit-panel"
 import { useNote } from "@/parts/use-note"
 import { PlayerBar } from "@/parts/player-bar"
+import { FitButton, LightButton, StepButton, stepPicture, Volume, ZoomBox, ZoomButton } from "@/parts/preview-tools"
 import { RangeBar } from "@/parts/range"
 import { ResizeHandle } from "@/parts/resize-handle"
 import { useReview } from "@/parts/review-bar"
 import type { Note, Review } from "@/lib/types"
-import { FPS, lengthOf, nameOf, placed } from "@/lib/timeline"
+import { FPS, lengthOf, nameOf, placed, stamp } from "@/lib/timeline"
 import { askWhenReady } from "@/lib/ask-when-ready"
 import { hideChat } from "@/parts/floating-chat"
 import { $t } from "@/lib/i18n"
@@ -134,7 +135,7 @@ export function TimelineBody({ frame, isHeard, isApart }: { frame: Frame; isHear
   useEffect(() => { setOnly(false); setEditor({ typing: null, cropping: null }); if (studio) setLarge(false); area.once() }, [studio, waits]) // no tool goes on in the other view
   useEffect(() => { if (only && studio) { pick([]); deselect() } }, [only])
   useEffect(() => { if (only && studio && (picked.length || item || soundPart)) setOnly(false) }, [picked, item, soundPart]) // something new on the picture, or something selected: the hand takes it again
-  useTime(clock, () => setDigits(digits.current, `${mmss(clock.t)} / ${mmss(total / FPS)}`, clock.current ? 99 : 0))
+  useTime(clock, () => setDigits(digits.current, `${stamp(at())} / ${mmss(total / FPS)}`, 0))
   useEffect(() => { // the picture flies between Chat and Studio, and the sound goes on
     let flight: Animation | null = null
     modeGlide.measure = () => {
@@ -188,7 +189,10 @@ export function TimelineBody({ frame, isHeard, isApart }: { frame: Frame; isHear
     const T = e.target as Element, field = T.closest<HTMLInputElement>("input,textarea,[contenteditable]"), typing = !!field && !["range", "checkbox"].includes(field.type), cmd = e.metaKey || e.ctrlKey
     if (e.defaultPrevented || typing || document.querySelector("dialog[open]")) return
     if (!studio) {
-      if (cmd || e.altKey || e.repeat) return
+      if (cmd || e.altKey) return
+      const way = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0
+      if (way && total && !field && !T.closest("[role=slider],[role=separator],[role=tab],[role=radio],[role=menu]")) { e.preventDefault(); return stepPicture(clock, way * (e.shiftKey ? FPS : 1)) }
+      if (e.repeat) return
       if (e.key === " " && !T.closest("button,a,summary")) { e.preventDefault(); if (total) clock.play() }
       else if (e.code === "KeyC" && !waits) setOnly(!only); else if (e.code === "KeyF") setLarge(!large); else if (e.key === "Escape") { if (large) setLarge(false); else if (only) setOnly(false); else if (area.range) area.set(null); else { pick([]); deselect() } }
       return
@@ -256,12 +260,13 @@ export function TimelineBody({ frame, isHeard, isApart }: { frame: Frame; isHear
       {!studio && slot && createPortal(<Gap open={reviewing} c="dgf"><div className="dg">{bar}</div></Gap>, slot)}
       <section className={studio ? "heStage" : "center ps"} id="preview-panel" aria-label={$t`Preview`}>
         {!studio && <header className="dt"><b className="tn">Video</b><div className="r"><span className="strip">{hasText(p)}, {mmss(total / FPS)}</span>{previous && <button type="button" className="gh sm undo" disabled={p.running} data-tip={$t`Back to previous version`} aria-label={$t`Back to previous version`} onClick={() => void work("undo")}><Icon n="undo" />{$t`Previous`}</button>}<button type="button" className="sub sm" data-tip={$t`Switch view`} data-shortcut="Tab" onClick={() => show("studio")}><Icon n="shortcut" />{$t`Open Studio`}</button></div></header>}
-        <ItemMenu key="picture" L={everything} act={act} under={onView}><div className={studio ? "heBox" : "cvb"}>
+        <ItemMenu key="picture" L={everything} act={act} under={onView}><ZoomBox className={studio ? "heBox" : "cvb"} of={`${p.id} ${studio} ${large}`}>
           <Player p={p} main={main} crossings={shown.crossings} layers={layers} captions={captions} canWrite={studio && !waits} clock={clock} only={only} ask={connected && !waits ? askFilm : undefined} asking={asking} page={drawn ? { clock: page, back: stepBack, ask: askPlace, canEdit: studio && !waits, em } : undefined} empty={<>
             <b>{$t`Start with your own clips`}</b><p>{$t`Drop clips, photos and sounds here, or pick them from your computer.`}</p>
             <AddButton scope={`video:${p.id}`} then={(files) => void begin(files)}>{$t`Add files`}</AddButton>
           </>} />
-        </div></ItemMenu>
+        </ZoomBox></ItemMenu>
+        {studio && total > 0 && <div className="heCorner" role="toolbar" aria-label={$t`Preview`}><FitButton c="gh sq" /><ZoomButton c="gh" /><LightButton c="gh sq" /></div>}
         {studio ? <div className="heState" role="status">
           {exporting ? !(connected && floating) && <><span>{done ? $t`Exporting ${done}%` : $t`Exporting`}</span><i><i style={{ transform: `scaleX(${Number(done ?? 0) / 100})` }} /></i><button type="button" className="gh sm" onClick={() => void work("stop")}>{$t`Stop|job`}</button></>
             : p.error ? !(connected && floating) && <span className="heBad">{serverText(p.error)}</span>
@@ -292,7 +297,7 @@ export function TimelineBody({ frame, isHeard, isApart }: { frame: Frame; isHear
               {tool("passage", $t`Select from A to B`, "I O", area.here, zoomable && !area.range)}
               {previous && <button type="button" className="gh sq" disabled={p.running} data-tip={$t`Back to the version before the agent's last change. Your cuts stay.`} aria-label={$t`Previous`} onClick={() => void work("undo")}><Icon n="history" /></button>}
             </div>
-            <div className="hePlayer"><button type="button" className="gh sq heJump" data-tip={$t`Previous scene`} data-shortcut="↑" aria-label={$t`Previous scene`} disabled={!zoomable} onClick={() => jump(-1)}><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1h2v10H1zM11 1v10L4 6z" /></svg></button><PlayButton dh={clock} shortcut={$t`Space`} /><button type="button" className="gh sq heJump" data-tip={$t`Next scene`} data-shortcut="↓" aria-label={$t`Next scene`} disabled={!zoomable} onClick={() => jump(1)}><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M9 1h2v10H9zM1 1l7 5-7 5z" /></svg></button><Now clock={clock} total={total} seek={(n) => seek(Math.min(n, total - 1))} /></div>
+            <div className="hePlayer"><button type="button" className="gh sq heJump" data-tip={$t`Previous scene`} data-shortcut="↑" aria-label={$t`Previous scene`} disabled={!zoomable} onClick={() => jump(-1)}><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1h2v10H1zM11 1v10L4 6z" /></svg></button><StepButton clock={clock} by={-1} disabled={!zoomable} c="gh sq" /><PlayButton dh={clock} shortcut={$t`Space`} /><StepButton clock={clock} by={1} disabled={!zoomable} c="gh sq" /><button type="button" className="gh sq heJump" data-tip={$t`Next scene`} data-shortcut="↓" aria-label={$t`Next scene`} disabled={!zoomable} onClick={() => jump(1)}><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M9 1h2v10H9zM1 1l7 5-7 5z" /></svg></button><Now clock={clock} total={total} seek={(n) => seek(Math.min(n, total - 1))} /><Volume c="gh sq" /></div>
             <div>
               {area.range ? <RangeBar d={{ a: area.range.a / FPS, b: area.range.b / FPS }} dh={clock} loop={area.looping} transcribe={area.play} edit={connected ? () => askArea() : undefined} discard={() => area.set(null)} /> : <>
                 {!drawn && <><AspectPicker k={p.aspect ?? "9x16"} change={(k) => { if (k !== p.aspect) void work("aspect", { aspect: k }) }} /><i className="heBar" /></>}

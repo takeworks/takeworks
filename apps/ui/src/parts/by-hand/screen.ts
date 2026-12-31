@@ -1,5 +1,6 @@
 // Shows the picture of the timeline that belongs to the sound being heard. Two films lie on top of each other: one is seen,
 // the other already waits at the first picture of what comes next, so a cut never shows black and never waits for the disk.
+import { hasLight } from "@/lib/preview"
 import type { PlayClock } from "@/lib/playback-clock"
 import { BLACK, BLUR, fileIn, fillPart, filterOf, LARGER, sizeOf, type Size } from "@/lib/look"
 import { isStill, poseAt } from "@/lib/moves"
@@ -13,7 +14,7 @@ const pageTime = (x: Placed, picture: number) => ((x.file.first ?? 0) + Math.max
 
 const clipFile = (video: string, m: Media) => `/p/${video}/web/clips/${m.clip}.${m.kind === "image" ? "jpg" : "mp4"}`
 /** The copy, or the original while the copy is being made. */
-export const source = (video: string, m: Media) => (m.copy === "ready" ? clipFile(video, m) : `/footage/${m.footage}/${m.kind === "image" ? "thumb" : "file"}`)
+export const source = (video: string, m: Media) => (m.copy === "ready" ? (m.kind === "video" && hasLight(video, m.clip) ? `/p/${video}/web/clips/${m.clip}-light.mp4` : clipFile(video, m)) : `/footage/${m.footage}/${m.kind === "image" ? "thumb" : "file"}`)
 
 class Slot {
   /** the file it holds */ url = ""

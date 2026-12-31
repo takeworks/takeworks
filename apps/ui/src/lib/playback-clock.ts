@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react"
 import { clamp } from "./format"
 import { still } from "./motion"
 import { notify } from "./store"
+import { loudness, onPreview, preview } from "./preview"
 import { $t } from "@/lib/i18n"
 
 /** What the picture needs to know of a clock. */
@@ -16,14 +17,18 @@ export class PlayClock implements TimeSource {
   drag = false
   readonly a = new Audio()
   /** how it plays in Chat, where the buttons for it are. Studio plays as it is */
-  chat = { speed: 1, muted: false }
+  chat = { speed: 1 }
   /** When the Mac app hides the window, the page stays alive, so the audio must be stopped manually */
-  private hidden = window.addEventListener("hide-window", () => this.a.pause())
+  private readonly pause = () => this.a.pause()
   private transcribe = new Set<() => void>()
   private url = ""
   private raf = 0
   private waiting = false
+  private readonly deaf: () => void
   constructor() {
+    const hear = () => { this.a.volume = loudness(); this.a.muted = preview().muted }
+    addEventListener("hide-window", this.pause)
+    hear(); this.deaf = onPreview(hear)
     this.a.onplay = () => { cancelAnimationFrame(this.raf); this.ring(); this.notify() }
     this.a.onpause = this.a.onended = () => this.notify()
     this.a.onerror = () => { if (this.url) notify($t`Could not open the audio`) }
@@ -54,6 +59,8 @@ export class PlayClock implements TimeSource {
   }
   running = () => { this.a.currentTime = this.t; this.a.play().catch(() => {}) }
   play = () => { if (this.current) return this.a.pause(); if (this.t > this.D - 0.2) this.t = 0; this.running() }
+  /** The view is gone. */
+  close() { this.off(); this.deaf(); removeEventListener("hide-window", this.pause) }
   off() { this.url = ""; cancelAnimationFrame(this.raf); this.a.pause(); this.a.removeAttribute("src"); this.a.load() }
 }
 /** Call f whenever the time changes, and after every redraw. */

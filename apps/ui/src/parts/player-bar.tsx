@@ -1,12 +1,14 @@
 // Controls under the preview frame in Chat: seek, listen, and two ways to point at what needs fixing (a point on the image, or a time range)
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from "react"
-import { clamp, mmss } from "@/lib/format"
+import { clamp, mmss, precise } from "@/lib/format"
+import { FPS } from "@/lib/timeline"
 import { useTime, type PlayClock } from "@/lib/playback-clock"
 import { shownView, useStore } from "@/lib/store"
 import type { Note } from "@/lib/types"
 import { $t } from "@/lib/i18n"
 import { Icon } from "./icon"
 import { SHORT, type Range } from "./range"
+import { FitButton, LightButton, StepButton, Volume, ZoomButton } from "./preview-tools"
 import { PlayButton } from "./timeline"
 
 const SPEEDS = [1, 1.25, 1.5, 2, 0.75]
@@ -16,7 +18,7 @@ export function PlayerBar({ D, scenes: C, dh, tm, only, setOnly, passage, setRan
   passage: Range | null; setRange: (d: Range | null) => void; ask: (x: number, y: number, n: Note) => void; volume: boolean; setLarge: (v: boolean) => void; hidden: boolean
 }) {
   const r = useRef<HTMLDivElement>(null), bottom = useRef<HTMLElement>(null), drag = useRef<number | null>(null)
-  const [speed, setSpeed] = useState(dh.chat.speed), [forbidden, setForbidden] = useState(dh.chat.muted), [pickedD, setPickedD] = useState(false), [clear, setClear] = useState<number | null>(null), view = useStore(shownView)
+  const [speed, setSpeed] = useState(dh.chat.speed), [pickedD, setPickedD] = useState(false), [clear, setClear] = useState<number | null>(null), view = useStore(shownView)
   useEffect(() => { setPickedD(false) }, [view, only]) // one way of pointing at a time, and none that waits in the other view
   useEffect(() => { // Escape lets go of it
     if (!pickedD) return
@@ -24,15 +26,15 @@ export function PlayerBar({ D, scenes: C, dh, tm, only, setOnly, passage, setRan
     addEventListener("keydown", f, true); return () => removeEventListener("keydown", f, true)
   }, [pickedD])
   useLayoutEffect(() => {
-    const play = (v: number, muted: boolean) => { dh.a.defaultPlaybackRate = dh.a.playbackRate = v; dh.a.muted = muted }
-    dh.chat = { speed, muted: forbidden }
-    if (view === "chat") play(speed, forbidden)
-    return () => play(1, false)
-  }, [view, speed, forbidden])
+    const play = (v: number) => { dh.a.defaultPlaybackRate = dh.a.playbackRate = v }
+    dh.chat = { speed }
+    if (view === "chat") play(speed)
+    return () => play(1)
+  }, [view, speed])
   useEffect(() => () => { if (drag.current !== null) dh.drag = false }, [])
-  useTime(dh, () => { bottom.current?.style.setProperty("--p", String(dh.t / dh.D || 0)); r.current?.setAttribute("aria-valuenow", dh.t.toFixed(1)); r.current?.setAttribute("aria-valuetext", mmss(dh.t)) })
+  useTime(dh, () => { bottom.current?.style.setProperty("--p", String(dh.t / dh.D || 0)); r.current?.setAttribute("aria-valuenow", dh.t.toFixed(1)); r.current?.setAttribute("aria-valuetext", precise(Math.floor(dh.t * FPS + 0.001) / FPS)) })
   const pc = (t: number) => `${(t / D) * 100}%`
-  const at = (e: PointerEvent) => { const b = r.current!.getBoundingClientRect(); return clamp((e.clientX - b.left) / b.width, 0, 1) * D }
+  const at = (e: PointerEvent) => { const b = r.current!.getBoundingClientRect(); return (Math.min(Math.floor((clamp((e.clientX - b.left) / b.width, 0, 1) * D) * FPS + 0.001), Math.ceil(D * FPS - 0.01) - 1) + 0.02) / FPS } // always at the start of a picture
   const interval = (a: number, b: number): Range => ({ a: +Math.min(a, b).toFixed(2), b: +Math.max(a, b).toFixed(2) })
   const lying = (e: PointerEvent) => {
     if (e.button) return
@@ -68,18 +70,19 @@ export function PlayerBar({ D, scenes: C, dh, tm, only, setOnly, passage, setRan
     <div className="dialogSm tx_" hidden={hidden} data-choices={pickedD ? "" : undefined}>
       <div className="scrubber_" ref={r} role="slider" tabIndex={0} aria-label={$t`Scrub video`} aria-valuemin={0} aria-valuemax={+D.toFixed(1)} onPointerDown={lying} onPointerMove={go} onPointerUp={drop_at} onPointerCancel={() => { drag.current = null; dh.drag = false }} onPointerLeave={() => setClear(null)} onKeyDown={shortcut}>
         <i className="ray_" ref={bottom}>{C.slice(1).map((c) => <b key={c.a} style={{ left: pc(c.a) }} />)}{passage && <em style={{ left: pc(passage.a), width: pc(passage.b - passage.a) }} />}<u /></i>
-        {clear !== null && <span className="scrubHint_" style={{ left: `clamp(56px, ${pc(clear)}, calc(100% - 56px))` }}>{clearScene?.picture && <img src={clearScene.picture} alt="" />}<time>{mmss(clear)}</time></span>}
+        {clear !== null && <span className="scrubHint_" style={{ left: `clamp(56px, ${pc(clear)}, calc(100% - 56px))` }}>{clearScene?.picture && <img src={clearScene.picture} alt="" />}<time>{precise(Math.floor(clear * FPS + 0.001) / FPS)}</time></span>}
       </div>
       <div className="hx_">
-        <PlayButton dh={dh} /><span className="number tm" ref={tm} /><i className="spacer_" />
-        <button type="button" className="speedBtn_" aria-label={$t`Speed ${speed}x`} data-tip={$t`Playback speed`} onClick={changeSpeed}>{speed}x</button>
-        <button type="button" aria-pressed={forbidden} aria-label={forbidden ? $t`Unmute` : $t`Mute`} data-tip={forbidden ? $t`Unmute` : $t`Mute`} onClick={() => { setForbidden(!forbidden) }}><Icon n={forbidden ? "mute" : "stream0"} /></button>
+        <StepButton clock={dh} by={-1} /><PlayButton dh={dh} shortcut={$t`Space`} /><StepButton clock={dh} by={1} /><span className="number tm" ref={tm} /><i className="spacer_" />
+        <Volume />
         <button type="button" aria-pressed={volume} aria-label={volume ? $t`Exit full view` : $t`Full view`} data-tip={volume ? $t`Exit full view` : $t`Full view`} data-shortcut={volume ? "Esc" : "F"} onClick={() => setLarge(!volume)}><Icon n={volume ? "shrink" : "volume"} /></button>
       </div>
       <div className="hx_ txh_">
-        <button type="button" className="txn_" aria-pressed={pickedD} onClick={() => { setOnly(false); if (passage) setRange(null); setPickedD(!pickedD) }}><Icon n="passage" />{pickedD ? $t`Drag on the bar` : $t`Select range`}</button>
+        <button type="button" className="txn_" aria-pressed={pickedD} onClick={() => { setOnly(false); if (passage) setRange(null); setPickedD(!pickedD) }}><Icon n="passage" /><span>{pickedD ? $t`Drag on the bar` : $t`Select range`}</span></button>
         <i className="spacer_" />
-        <button type="button" className="txn_ txg_" aria-pressed={only} data-tip={only ? undefined : $t`Click the spot to change`} data-shortcut={only ? undefined : "C"} onClick={() => { setPickedD(false); setOnly(!only) }}><Icon n={only ? "only" : "plus"} />{only ? $t`Click the video` : $t`Comment here`}</button>
+        <button type="button" className="speedBtn_" aria-label={$t`Speed ${speed}x`} data-tip={$t`Playback speed`} onClick={changeSpeed}>{speed}x</button>
+        <LightButton /><ZoomButton /><FitButton />
+        <button type="button" className="txn_ txg_" aria-pressed={only} data-tip={only ? undefined : $t`Click the spot to change`} data-shortcut={only ? undefined : "C"} onClick={() => { setPickedD(false); setOnly(!only) }}><Icon n={only ? "only" : "plus"} /><span>{only ? $t`Click the video` : $t`Comment here`}</span></button>
       </div>
     </div>
   )

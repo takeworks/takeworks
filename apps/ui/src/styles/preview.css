@@ -1,0 +1,31 @@
+/* Buttons of the preview, the zoomed picture, and the edge that makes the message box taller */
+:is(.heBox,.cvb)[data-zoomed]{overflow:clip}.heView{grid-template:minmax(0,1fr)/minmax(0,1fr)}
+/* the origin of the picture is its corner, because it flies from there between Chat and Studio */
+[data-zoomed] .heFrame,.cvb[data-zoomed]>.phone{scale:var(--zoom);translate:calc(var(--pan-x) + 50%*(1 - var(--zoom))) calc(var(--pan-y) + 50%*(1 - var(--zoom)))}
+[data-zoomed] .heGrips{width:calc(min(100cqw,calc(100cqh*var(--ti)))*var(--zoom));translate:var(--pan-x) var(--pan-y)}
+[data-zoomed=in] .heFrame:not([data-only]),[data-zoomed=in] .heFrame:not([data-only]) .hc_,[data-zoomed=in]>.phone:not(.only) .hc_{cursor:grab}
+[data-panning],[data-panning] *{cursor:grabbing!important;user-select:none;-webkit-user-select:none}
+
+.volume_{display:inline-flex;align-items:center;gap:2px;flex:none}.volume_ .heZoom{width:72px;margin:0 6px 0 2px}
+.stepBtn_{touch-action:manipulation}.zoomBtn_{font-variant-numeric:tabular-nums;white-space:nowrap}
+.hx_ .zoomBtn_{padding:0 8px}.hx_ button[aria-pressed=true]:not(.txn_){color:var(--fg);background:var(--soft)}
+.tx_{container-type:inline-size}
+@container (max-width:400px){.volume_ .heZoom{width:44px}.hx_ .txn_{padding:0 8px}.hx_ .txn_[aria-pressed=false] span{display:none}}
+@container (max-width:340px){.volume_ .heZoom{display:none}}
+.heTime_ .volume_{margin-left:6px}
+@media(max-width:1180px){.heTime_ .volume_ .heZoom{width:48px}}@media(max-width:1040px){.heTime_ .volume_ .heZoom{display:none}}
+.heCorner{position:absolute;right:10px;top:8px;z-index:7;display:flex;align-items:center;gap:2px;padding:2px;border-radius:9px;background:color-mix(in srgb,var(--base) 86%,transparent)}
+.heCorner .gh{height:28px;min-width:28px;padding:0 7px;font-size:12.5px;color:var(--mfg)}.heCorner .gh.sq{width:28px;padding:0}.heCorner .gh[aria-pressed=true]{color:var(--fg);background:var(--soft)}
+@media(hover:hover){.heCorner .gh:hover{color:var(--fg)}}
+/* a wide picture reaches the corner, so it starts below the buttons */
+.he[data-wide] .heView{padding-top:42px}
+
+.composerEdge_{position:absolute;left:18px;right:18px;top:-6px;height:13px;z-index:3;cursor:row-resize;touch-action:none;outline:0}
+.composerEdge_::after{content:"";position:absolute;left:50%;top:6px;width:36px;height:3px;margin-left:-18px;border-radius:3px;background:color-mix(in srgb,var(--fg) 30%,transparent);opacity:0;transition:opacity 150ms var(--ease)}
+@media(hover:hover){.cmp:hover .composerEdge_::after{opacity:.55}.composerEdge_:hover::after{opacity:1}}
+.composerEdge_[data-dragging]::after,.composerEdge_:focus-visible::after{opacity:1;background:var(--fg)}
+@media(pointer:coarse){.composerEdge_{top:-12px;height:24px}.composerEdge_::after{top:12px;opacity:.6}}
+.cmp textarea{height:var(--composer,auto);max-height:max(140px,var(--composer,0px))}
+/* the one line under the picture stays one line */
+:is(.he[data-chat=floating],.studio .ws[data-floating])>.th:not([data-mochat]) .composerEdge_{display:none}
+@media(max-width:760px){.heCorner{top:4px;right:4px}}

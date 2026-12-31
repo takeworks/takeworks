@@ -88,7 +88,7 @@ pub struct Production {
     pub(crate) stop_lesson: Notify,
     pub(crate) is_citing: AtomicBool,
     /// Whether files of the timeline are being copied, quick ones and videos, and what stops that.
-    pub(crate) is_copying: [AtomicBool; 2],
+    pub(crate) is_copying: [AtomicBool; 3],
     pub(crate) stop_copies: Notify,
     /// Its files still have the names of an older version. Nothing may be changed before the next start.
     is_held: AtomicBool,

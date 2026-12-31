@@ -14,6 +14,7 @@ import { asWhole } from "./crop-frame"
 import { Drawing } from "./drawing"
 import { Film } from "./film"
 import type { Grip } from "./on-picture"
+import { usePreview } from "@/lib/preview"
 import { layerPhoto, roundOf, source } from "./screen"
 import { Typing, Written } from "./words"
 
@@ -70,7 +71,7 @@ function PhotoLayer(all: LayerProps & { isCropping: boolean; isSoon: boolean }) 
 
 /** The film of a clip. It runs with the sound, or stands at the picture that is looked at. */
 function Running({ p, x, clock, style }: { p: Video; x: Placed; clock: PlayClock; style: CSSProperties }) {
-  const box = useRef<HTMLDivElement>(null), film = useRef<Film | null>(null), url = source(p.id, x.file), [failed, setFailed] = useState(""), peek = useEditor((s) => (s.peek?.item.id === x.id ? s.peek.picture : null))
+  const box = useRef<HTMLDivElement>(null), film = useRef<Film | null>(null), url = usePreview(() => source(p.id, x.file)), [failed, setFailed] = useState(""), peek = useEditor((s) => (s.peek?.item.id === x.id ? s.peek.picture : null))
   const show = () => {
     const picture = Math.floor(clock.t * FPS + 0.001), at = Math.max(x.start, Math.min(picture, x.end - 1))
     if (peek === null && clock.current && !clock.drag && at === picture) film.current?.run((clock.t + (x.from - x.start) / FPS) * (x.speed ?? 1), x.speed)

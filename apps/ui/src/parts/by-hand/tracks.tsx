@@ -46,6 +46,8 @@ const CLOSEST = 80
 /** How the timeline is looked at. It stays while Chat is open. Null: everything fits. */
 export interface Sight { zoom: number | null; scroll: number }
 
+/** A click on an item. Without a pointer, `detail` is 0. */
+type Click = { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean; clientX: number; detail: number }
 interface Drag { id: string; kind: "move" | "start" | "end"; x: number; y: number; scroll: number; from: Placed; moved: boolean; command: Command | null }
 /** Where a file from the panel would go. */
 export type Drop = { track: TrackName; index?: number; start: number; length: number } & Partial<Row>
@@ -106,7 +108,8 @@ export function Tracks({ p, clock, handle, review, drawn, isApart, sight, slider
   })
 
   // ---- the playhead
-  const seek = (picture: number) => clock.mentions((clamp(Math.round(picture), 0, Math.max(0, lengthOf(live.current.L) - 1)) + 0.02) / FPS)
+  /** To the picture that is under this place, the one the ruler names. */
+  const seek = (picture: number) => clock.mentions((clamp(Math.floor(picture + 0.001), 0, Math.max(0, lengthOf(live.current.L) - 1)) + 0.02) / FPS)
   useTime(clock, () => {
     const x = LABEL + clock.t * FPS * zoom, e = box.current
     head.current?.style.setProperty("transform", `translateX(${x}px)`)
@@ -121,12 +124,15 @@ export function Tracks({ p, clock, handle, review, drawn, isApart, sight, slider
     clock.drag = true
     clock.a.pause()
     // it clicks to where a sentence starts or ends, so that a cut there keeps every word whole
-    const to = (m: { clientX: number; metaKey: boolean; ctrlKey: boolean }) => {
-      const at = pictureAt(m.clientX), s = m.metaKey || m.ctrlKey ? null : snap([at], saidNow.current.flatMap((x) => [x.start, x.end]), 5 / live.current.zoom)
+    // where the hand comes down it goes to exactly that picture
+    const to = (m: { clientX: number; metaKey: boolean; ctrlKey: boolean }, isFirst = false) => {
+      const at = pictureAt(m.clientX), s = isFirst || m.metaKey || m.ctrlKey ? null : snap([at], saidNow.current.flatMap((x) => [x.start, x.end]), 5 / live.current.zoom)
       setLine(s?.line ?? null); seek(s?.line ?? at)
     }
-    to(e)
-    const go = (m: PointerEvent) => to(m), end = () => { clock.drag = false; setLine(null); target.removeEventListener("pointermove", go); target.removeEventListener("lostpointercapture", end); if (on) clock.running() }
+    to(e, true)
+    const X = e.clientX
+    let pulls = false
+    const go = (m: PointerEvent) => { if (pulls ||= Math.abs(m.clientX - X) > 2) to(m) }, end = () => { clock.drag = false; setLine(null); target.removeEventListener("pointermove", go); target.removeEventListener("lostpointercapture", end); if (on) clock.running() }
     target.addEventListener("pointermove", go); target.addEventListener("lostpointercapture", end)
   }
 
@@ -243,10 +249,15 @@ export function Tracks({ p, clock, handle, review, drawn, isApart, sight, slider
     addEventListener("keydown", esc, true)
     return () => removeEventListener("keydown", esc, true)
   }, [])
-  const click = (e: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }, x: Placed) => {
+  const click = (e: Click, x: Placed) => {
     if (swallow.current || review) { swallow.current = false; return }
     const more = e.shiftKey || e.metaKey || e.ctrlKey, now = Math.floor(clock.t * FPS + 0.001)
-    if ((x.track === "layer" || x.line) && !more && (now < x.start || now >= x.end)) { clock.a.pause(); seek(x.start) } // so that it can be seen
+    if (!more && e.detail) { // the playhead goes to exactly the picture under the pointer, also while it plays
+      const on = clock.current
+      if (on) clock.a.pause()
+      seek(clamp(pictureAt(e.clientX), x.start, Math.max(x.start, x.end - 1)))
+      if (on) clock.running()
+    } else if ((x.track === "layer" || x.line) && !more && (now < x.start || now >= x.end)) { clock.a.pause(); seek(x.start) } // so that it can be seen
     pick(!more ? [x.id] : picked.includes(x.id) ? picked.filter((id) => id !== x.id) : [...picked, x.id])
   }
 
@@ -324,7 +335,7 @@ export function Tracks({ p, clock, handle, review, drawn, isApart, sight, slider
         <div className="heRuler" onPointerDown={(e) => { e.stopPropagation(); if (e.shiftKey) pullArea(e, "new"); else scrub(e) }} onPointerMove={(e) => { const n = Math.floor(pictureAt(e.clientX)); if (!e.buttons && !held) say(n >= 0 && n < total ? n : null, stamp(n)) }} onPointerLeave={() => { if (!held && !drag.current) say(null) }}>
           {fine && inView(fine).map((n) => <i key={n} style={{ left: LABEL + n * zoom }} />)}
           {inView(step).map((n) => <span key={n} style={{ left: LABEL + n * zoom }}>{mark(n)}</span>)}
-          {area.range && total > 0 && <div className="heArea_" style={{ left: LABEL, width: total * zoom }}><RangeArea d={{ a: area.range.a / FPS, b: area.range.b / FPS }} D={total / FPS} pc={(s) => `${((s * FPS) / total) * 100}%`} lying={pullArea} patch={(d, view) => { area.set(d && { a: Math.round(d.a * FPS), b: Math.round(d.b * FPS) }); if (view !== undefined) seek(view * FPS) }} edit={() => area.ask?.()} /></div>}
+          {area.range && total > 0 && <div className="heArea_" style={{ left: LABEL, width: total * zoom }}><RangeArea d={{ a: area.range.a / FPS, b: area.range.b / FPS }} D={total / FPS} pc={(s) => `${((s * FPS) / total) * 100}%`} lying={pullArea} patch={(d, view) => { area.set(d && { a: Math.round(d.a * FPS), b: Math.round(d.b * FPS) }); if (view !== undefined) seek(Math.round(view * FPS)) }} edit={() => area.ask?.()} /></div>}
           {notes.map((n, i) => isOf(n, "studio") && <b className="nb" key={n.k} data-n={n.k} style={{ left: LABEL + (n.at ?? n.a) * FPS * zoom }}>{i + 1}</b>)}
           <time ref={tip as React.Ref<HTMLTimeElement>} hidden />
         </div>
@@ -382,7 +393,7 @@ function RowHead({ name, icon, L, canChange, style, fold }: { fold?: Fold; name:
 function Part({ x, video, style, on, held, trimming, late, press, click, art, mark, locked, points, fold }: { fold?: Fold; points?: React.ReactNode;
   /** the agent leaves it alone */ locked: boolean
   x: Placed; video: string; style: React.CSSProperties; on: boolean; held: boolean; trimming: boolean; /** how much of it comes after the last picture, 0 to 1 */ late: number
-  press: (e: Press, x: Placed, kind: Drag["kind"]) => void; click: (e: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }, x: Placed) => void; art: React.ReactNode; mark?: ChangeKind
+  press: (e: Press, x: Placed, kind: Drag["kind"]) => void; click: (e: Click, x: Placed) => void; art: React.ReactNode; mark?: ChangeKind
 }) {
   const m = x.file, name = nameOf(m), scene = m.kind === "scene", still = x.length - moving(x), stillWide = (still / x.length) * Number(style.width)
   const lateName = x.text || x.track === "layer" ? $t`Not seen after the last picture` : $t`Not heard after the last picture`

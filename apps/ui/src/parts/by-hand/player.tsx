@@ -8,6 +8,7 @@ import { aspectOf, aspectStyle } from "@/lib/aspect"
 import { useCut } from "@/lib/video-kind"
 import type { PageClock } from "@/lib/page"
 import { useStore } from "@/lib/store"
+import { onPreview, preview, startPan } from "@/lib/preview"
 import type { CaptionPart } from "@/lib/captions"
 import type { Crossing, Placed } from "@/lib/timeline"
 import type { Note, Video } from "@/lib/types"
@@ -30,6 +31,7 @@ export function Player({ p, main, crossings, layers, captions, canWrite, clock, 
   useLayoutEffect(() => { const s = (screen.current = new Screen(p.id, aspectOf(p), clock, films.current!, (t) => show.current?.show(t), () => under.current)); return () => { s.close(); screen.current = null } }, [p.id, p.aspect, clock])
   const cropping = useEditor((s) => (canWrite && !only ? s.cropping : null)), whole = useMemo(() => (cropping ? main.map((x) => (x.id === cropping ? asWhole(x) : x)) : main), [main, cropping])
   useTime(clock, () => screen.current?.draw())
+  useEffect(() => onPreview(() => screen.current?.draw()), []) // a light copy may be there now
   const before = useStore((s) => s.before) && !!p.review, edits = useEdits((s) => s.L), kh = useMemo(() => aspectOf(p), [p.aspect])
 
   useEffect(() => screen.current?.set(whole, peek?.item.track === "main" ? peek : null, cropping ? [] : crossings ?? [], page ? { url: `/p/${p.id}/web/${before ? "before" : "index"}.html?${p.version}`, edits: before ? [] : edits } : undefined))
@@ -43,6 +45,7 @@ export function Player({ p, main, crossings, layers, captions, canWrite, clock, 
   const move = (e: PointerEvent) => {
     const h = hand.current
     if (!h || before) return
+    if (!only && !h.go && !e.altKey && preview().zoom > 1 && !picked.length) { if (Math.hypot(e.clientX - h.x, e.clientY - h.y) > 4) { hand.current = null; startPan({ clientX: h.x, clientY: h.y }) } return } // close up, a pull with nothing selected moves the view
     const x = canWrite && !only && !h.go && !e.altKey ? here() : undefined
     if (x) { if (Math.hypot(e.clientX - h.x, e.clientY - h.y) > 4) { hand.current = null; grips.current!.begin(h.x, h.y, x, "move", true) } return }
     if (!ask || (!h.go && Math.hypot(e.clientX - h.x, e.clientY - h.y) < 8)) return
