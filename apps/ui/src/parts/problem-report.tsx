@@ -9,24 +9,27 @@ import { read, send } from "@/lib/store"
 
 type Draft = { private: string; public: string; title: string }
 type Summary = { private: string; public: string | null }
+/** What went wrong in the chat, where no video keeps it. */
+type Failed = { error: string; request: string }
+type Asked = { id?: string; failed?: Failed }
 const eventName = "takeworks-report"
 const request = <T,>(action: string, data: object) => send<T>("problem", { action, ...data })
 
-export function ReportButton({ id }: { id?: string }) {
-  return <button type="button" className="sub sm" onClick={() => window.dispatchEvent(new CustomEvent(eventName, { detail: id }))}>{$t`Report a problem`}</button>
+export function ReportButton({ id, failed }: Asked) {
+  return <button type="button" className="sub sm" onClick={() => window.dispatchEvent(new CustomEvent(eventName, { detail: { id, failed } }))}>{$t`Report a problem`}</button>
 }
 
 export function ProblemReports() {
-  const [active, setActive] = useState<{ id: string | null }>()
+  const [active, setActive] = useState<{ id: string | null; failed?: Failed }>()
   useEffect(() => {
-    const open = (e: Event) => setActive((previous) => previous ?? { id: (e as CustomEvent<string>).detail || read().id })
+    const open = (e: Event) => setActive((previous) => previous ?? { id: (e as CustomEvent<Asked>).detail?.id || read().id, failed: (e as CustomEvent<Asked>).detail?.failed })
     window.addEventListener(eventName, open)
     return () => window.removeEventListener(eventName, open)
   }, [])
-  return active && <ReportDialog id={active.id} close={() => setActive(undefined)} />
+  return active && <ReportDialog id={active.id} failed={active.failed} close={() => setActive(undefined)} />
 }
 
-function ReportDialog({ id, close }: { id: string | null; close: () => void }) {
+function ReportDialog({ id, failed, close }: { id: string | null; failed?: Failed; close: () => void }) {
   const [draft, setDraft] = useState<Draft>({ private: "", public: "", title: "TakeWorks" })
   const [fixedPrefix, setFixedPrefix] = useState("")
   const [busy, setBusy] = useState("collect")
@@ -36,7 +39,7 @@ function ReportDialog({ id, close }: { id: string | null; close: () => void }) {
   const [summarized, setSummarized] = useState(false)
   useEffect(() => {
     let mounted = true
-    request<Draft>("collect", { id }).then((data) => {
+    request<Draft>("collect", { id, failed }).then((data) => {
       if (!mounted) return
       setDraft(data)
       setFixedPrefix(data.public.split("\n").slice(0, 3).join("\n"))
@@ -44,7 +47,7 @@ function ReportDialog({ id, close }: { id: string | null; close: () => void }) {
       .catch((e: Error) => { if (mounted) setNote(e.message) })
       .finally(() => { if (mounted) setBusy("") })
     return () => { mounted = false }
-  }, [id])
+  }, [id, failed])
 
   const change = (patch: Partial<Draft>) => { setUrl(""); setNote(""); setDraft({ ...draft, ...patch }) }
   const run = async (action: "summary" | "save" | "copy" | "preview") => {

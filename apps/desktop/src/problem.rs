@@ -3,6 +3,7 @@ use serde_json::{Value, json};
 use std::{path::PathBuf, time::Duration};
 use takeworks_settings::AgentId;
 use takeworks_video::{
+    Video,
     diagnostics::hide,
     report::{Report, System, issue_url},
 };
@@ -21,7 +22,14 @@ async fn version(program: &str, args: &[&str], path: &str) -> String {
     }
 }
 
-async fn collect(c: &Gateway, id: Option<&str>) -> Reply {
+/// What went wrong in the chat before there was a video. It is told the way a video tells it.
+fn failed_in_chat(input: &Value) -> Option<Video> {
+    let error = input["error"].as_str().filter(|error| !error.trim().is_empty())?;
+    let idea = input["request"].as_str().unwrap_or_default().to_owned();
+    Some(Video { idea, error: Some(error.to_owned()), ..Video::default() })
+}
+
+async fn collect(c: &Gateway, id: Option<&str>, failed: Option<Video>) -> Reply {
     let crew = &c.desk.crew;
     let agent = crew.agent().ok();
     let path = &crew.search_path;
@@ -46,9 +54,10 @@ async fn collect(c: &Gateway, id: Option<&str>) -> Reply {
         language: crew.language().name(),
     };
     let production = id.and_then(|id| c.desk.productions.get(id));
-    let mut report = match &production {
-        Some(p) => p.read(|v| Report::new(&system, Some(v))),
-        None => Report::new(&system, None),
+    let mut report = match (&failed, &production) {
+        (Some(failed), _) => Report::new(&system, Some(failed)),
+        (None, Some(p)) => p.read(|v| Report::new(&system, Some(v))),
+        (None, None) => Report::new(&system, None),
     };
     let folder = production.map(|p| p.folder());
     let app = c.folders.library.with_file_name("diagnostics");
@@ -63,7 +72,7 @@ async fn collect(c: &Gateway, id: Option<&str>) -> Reply {
 pub async fn handle(c: &Gateway, input: Value) -> Reply {
     let text = || input["text"].as_str().ok_or_else(bad_request);
     match input["action"].as_str() {
-        Some("collect") => collect(c, input["id"].as_str()).await,
+        Some("collect") => collect(c, input["id"].as_str(), failed_in_chat(&input["failed"])).await,
         Some("summary") => Ok(json!({"summary":c.desk.crew.problem_summary(text()?).await})),
         Some("clean") => Ok(json!({"text":hide(text()?)})),
         Some("save") => {
@@ -107,6 +116,17 @@ mod tests {
         assert_eq!(reply["saved"], true);
         let text = std::fs::read_to_string(file).unwrap();
         assert!(text.contains("My correction") && !text.contains("Sensitive"));
+    }
+
+    #[test]
+    fn a_failure_in_the_chat_is_reported_without_a_video() {
+        let system = System { os: "", agent: "codex", version: "", language: "English" };
+        let failed =
+            json!({"error": "Codex error: usage limit, token=Sensitive", "request": "learn https://a.invalid/v"});
+        let report = Report::new(&system, failed_in_chat(&failed).as_ref());
+        assert!(report.private.contains("usage limit") && report.private.contains("Request: learn"));
+        assert!(!report.private.contains("Sensitive") && !report.public.contains("a.invalid"));
+        assert!(failed_in_chat(&json!({"error": " "})).is_none() && failed_in_chat(&Value::Null).is_none());
     }
 
     #[test]

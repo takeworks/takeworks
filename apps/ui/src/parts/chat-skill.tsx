@@ -41,7 +41,7 @@ export function SkillReply({ box, retry, scroll }: { box: string; retry: () => v
     </>}
     {!card.step && <div>
       {(card.retry || card.resubmit) && <button className="sub sm" onClick={card.retry ?? retry}>{$t`Try again`}</button>}
-      {card.error && <ReportButton />}
+      {card.error && <ReportButton failed={{ error: card.cause ?? card.error, request: card.text }} />}
       {m && <><button className="sub sm" onClick={() => edit(true)}>{$t`View and edit`}</button>
         <button className="primary sm" onClick={() => insertSkill(box, m.name)}>{$t`Use this skill`}</button></>}
       <button className="gh sm" onClick={() => dismiss(box)}>{$t`Close`}</button>

@@ -17,6 +17,8 @@ interface ChatSkill {
   resubmit?: boolean
   missing?: boolean
   error?: string
+  /** The same error as the app said it, for a report */
+  cause?: string
   retry?: () => void
   choose?: (from: Source) => void
   skill?: Template
@@ -70,7 +72,7 @@ async function learn(source: Source, progress: (step: string, cancel: () => void
         }
         stop()
         if (job.st === "done" && job.slug) return resolve(job.slug)
-        if (job.error) return reject(Error(translate(job.error)))
+        if (job.error) return reject(Error(translate(job.error), { cause: job.error }))
       }
       stop()
       reject(Error($t`Learning stopped`))
@@ -102,7 +104,7 @@ function start(box: string, text: string, idea: string, options: Options, sent: 
       }
       display({ skill })
     } catch (e) {
-      display({ skill, error: (e as Error).message, retry: () => void run(from, slug) })
+      display({ skill, error: (e as Error).message, cause: String((e as Error).cause ?? (e as Error).message), retry: () => void run(from, slug) })
     }
   }
   if (source) void run(source)
@@ -132,7 +134,7 @@ export async function routeSkill(box: string, text: string, clips: File[], optio
   }
   if (choice && "error" in choice) {
     if (chatSkill(box)?.step) throw Error(choice.error)
-    show(box, { text, error: translate(choice.error), resubmit: true })
+    show(box, { text, error: translate(choice.error), cause: choice.error, resubmit: true })
     return "blocked"
   }
   if (!choice?.learn_skill) {
