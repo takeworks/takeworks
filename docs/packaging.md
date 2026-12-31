@@ -28,7 +28,7 @@ Without `APPLE_SIGNING_IDENTITY` the app is signed for this machine only, and ma
 |---|---|
 | `APPLE_SIGNING_IDENTITY` | the certificate in the keychain, `Developer ID Application: Name (TEAM)` |
 | `NOTARY_PROFILE` | the name given to `xcrun notarytool store-credentials`, which keeps the password in the keychain |
-| `NOTARY_KEY`, `NOTARY_KEY_ID`, `NOTARY_ISSUER` | instead of the profile: the path of an App Store Connect API key, its ID and the issuer ID. GitHub uses this |
+| `APPLE_ID`, `APPLE_TEAM_ID`, `APPLE_APP_PASSWORD` | instead of the profile: the developer account, its team and an app-specific password. GitHub uses this |
 
 `scripts/release.sh` then does this, and stops at the first thing that is wrong:
 

@@ -32,7 +32,7 @@ They are in the `release` environment of the repository, which only opens for ta
 | Secret | What it is |
 |---|---|
 | `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD` | the Developer ID Application certificate with its key, as base64 of a `.p12` file, and the password of that file |
-| `NOTARY_KEY`, `NOTARY_KEY_ID`, `NOTARY_ISSUER` | an App Store Connect API key with the Developer role: the text of the `.p8` file, its ID and the issuer ID |
+| `APPLE_ID`, `APPLE_APP_PASSWORD` | the developer account and an app-specific password made for it at account.apple.com |
 | `UPDATE_KEY` | the private update key, see below |
 | `RELEASE_TOKEN` | a fine-grained token that may write the contents of `takeworks-release` and nothing else. It expires, so note the date |
 

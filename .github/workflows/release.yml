@@ -66,17 +66,17 @@ jobs:
         env:
           CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          NOTARY_KEY_TEXT: ${{ secrets.NOTARY_KEY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
           UPDATE_KEY: ${{ secrets.UPDATE_KEY }}
         run: |
-          for name in CERTIFICATE CERTIFICATE_PASSWORD NOTARY_KEY_TEXT UPDATE_KEY; do
+          for name in CERTIFICATE CERTIFICATE_PASSWORD APPLE_ID APPLE_APP_PASSWORD UPDATE_KEY; do
             [ -n "${!name}" ] || { echo "::error::A key is missing in the release environment: $name"; exit 1; }
           done
           umask 077
           keys=$RUNNER_TEMP/keys
           mkdir "$keys"
           printf '%s' "$UPDATE_KEY" > "$keys/update.key"
-          printf '%s\n' "$NOTARY_KEY_TEXT" > "$keys/notary.p8"
           printf '%s' "$CERTIFICATE" | base64 --decode > "$keys/certificate.p12"
           keychain=$keys/release.keychain-db
           password=$(openssl rand -hex 24)
@@ -91,7 +91,6 @@ jobs:
           [ -n "$identity" ] || { echo "::error::The certificate is not a Developer ID Application certificate"; exit 1; }
           {
             echo "APPLE_SIGNING_IDENTITY=$identity"
-            echo "NOTARY_KEY=$keys/notary.p8"
             echo "TAKEWORKS_SIGNING_KEY=$keys/update.key"
           } >> "$GITHUB_ENV"
       - name: Make a key that is good for nothing
@@ -102,8 +101,9 @@ jobs:
           echo "TAKEWORKS_SIGNING_KEY=$RUNNER_TEMP/none.key" >> "$GITHUB_ENV"
       - name: Build, sign and let Apple check
         env:
-          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
-          NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: 7CD83QDQV2
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
         run: scripts/release.sh
       - name: Remove the keys
         if: always()

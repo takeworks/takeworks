@@ -5,7 +5,7 @@
 #
 # With APPLE_SIGNING_IDENTITY (a "Developer ID Application" certificate) everything is signed with it. Apple also checks
 # the app and the disk image when it is told how to sign in, with NOTARY_PROFILE (made by `xcrun notarytool
-# store-credentials`) or with NOTARY_KEY, NOTARY_KEY_ID and NOTARY_ISSUER. See docs/packaging.md.
+# store-credentials`) or with APPLE_ID, APPLE_TEAM_ID and APPLE_APP_PASSWORD. See docs/packaging.md.
 #
 # The version comes from `version` in the root Cargo.toml, and what changed from docs/releases/<version>.md.
 set -euo pipefail
@@ -28,8 +28,10 @@ identity=${APPLE_SIGNING_IDENTITY:--}
 apple=()
 if [ -n "${NOTARY_PROFILE:-}" ]; then
   apple=(--keychain-profile "$NOTARY_PROFILE")
-elif [ -n "${NOTARY_KEY:-}" ]; then
-  apple=(--key "$NOTARY_KEY" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER")
+elif [ -n "${APPLE_APP_PASSWORD:-}" ]; then
+  apple=(--apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD")
+  # Tauri would send the app to Apple too when it finds these
+  export -n APPLE_ID APPLE_TEAM_ID APPLE_APP_PASSWORD
 fi
 app=$target/release/bundle/macos/TakeWorks.app
 
