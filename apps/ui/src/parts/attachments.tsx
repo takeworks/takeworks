@@ -3,7 +3,7 @@ import { mmss, serverText } from "@/lib/format"
 import { useEffect, useRef, useState, type ClipboardEvent, type ReactNode } from "react"
 import { appear, leave } from "@/lib/motion"
 import { notify, send } from "@/lib/store"
-import type { AttachedPicture, Track } from "@/lib/types"
+import type { Track } from "@/lib/types"
 import { keep, onChanged, unsent, type PendingMusic, type PendingPicture, type WaitingText } from "@/lib/unsent"
 import { Menu, type MenuItem } from "@/components/ui/knowns/menu"
 import { Icon } from "./icon"
@@ -29,16 +29,7 @@ async function openFolder(e: FileSystemEntry, O: FileRow[]): Promise<void> {
 let number = 0
 const isPicture = (f: File) => f.type.startsWith("image/") || /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(f.name)
 
-/** Upload each image to the video, in order. If one image is bad, stop and throw an error. */
-export async function sendPictures(id: string, L: PendingPicture[]) {
-  const O: AttachedPicture[] = []
-  for (const x of L) {
-    const r = await fetch(`/api/${id}/picture?name=${encodeURIComponent(x.file.name)}`, { method: "POST", headers: { "X-SK": "1" }, body: x.file }), j = await r.json()
-    if (!r.ok) throw Error(serverText(j.error) || $t`Could not send the image`)
-    O.push(j)
-  }
-  return O
-}
+export { sendPictures } from "@/lib/send-pictures"
 
 /** Upload an audio file to the user's music library so it can be attached as the music of a video. */
 export async function uploadSong(file: File): Promise<Track> {

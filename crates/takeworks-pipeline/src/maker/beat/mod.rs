@@ -91,6 +91,15 @@ pub(super) struct BeatShotCandidate {
 }
 
 impl BeatShotCandidate {
+    pub(super) fn usable(&self, allow_flagged: bool) -> bool {
+        !self.is_black && self.duration() > 0.0 && (allow_flagged || !(self.is_title_card || self.is_interview))
+    }
+
+    /// A face or a flat background alone is too weak a reason to reject all the footage.
+    pub(super) fn allow_flagged(shots: &[Self]) -> bool {
+        !shots.iter().any(|shot| shot.usable(false))
+    }
+
     /// Usable length of this shot in seconds.
     pub(super) fn duration(&self) -> f64 {
         (self.end - self.start).max(0.0)
@@ -246,8 +255,6 @@ pub(super) struct BeatPlan {
     #[serde(default = "default_one")]
     pub caption_size: f64,
     pub chapters: Vec<BeatChapter>,
-    #[serde(default)]
-    pub answer: String,
 }
 
 fn default_true() -> bool {

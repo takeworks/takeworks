@@ -138,3 +138,149 @@ async fn a_video_that_waits_after_a_failed_drawing_goes_on() {
     assert_eq!((video.waiting, video.error), (None, None));
     assert!(video.steps.is_done(StepName::Visuals));
 }
+
+#[tokio::test]
+async fn a_finished_montage_does_not_send_old_source_errors_to_message_routing() {
+    let studio = Studio::open();
+    let maker = studio.new_video(|_| ()).await;
+    studio.finish(&maker).await;
+    maker.production.change(|video| {
+        video.is_beat = true;
+        video.chosen_tools = vec![
+            ("download_footage".into(), StepName::Sources),
+            ("pick_shots".into(), StepName::Script),
+            ("cut_to_beat".into(), StepName::Voice),
+        ];
+        for step in [StepName::Sources, StepName::Script, StepName::Voice] {
+            video.steps.get(step).state = takeworks_video::StepState::Done;
+        }
+        video.failures.push("find_sources_tool: This YouTube video has almost no speech to work from".into());
+    });
+    let asked = studio.rule("The person just wrote", r#"{"answer":"Cuts follow the beat."}"#, "");
+    let request = "How are the cuts timed?";
+    let message = Message { text: request.into(), from_user: Truthy(true), ..Message::default() };
+    maker.choose_for_message(Some(&message), request).await.unwrap().unwrap();
+    let prompt = fs::read_to_string(asked).unwrap();
+    assert!(prompt.contains("cut_to_beat: done"));
+    assert!(!prompt.contains("almost no speech"));
+    assert_eq!(maker.video().failures.len(), 1);
+}
+
+async fn cached_montage(studio: &Studio, count: usize) -> Maker {
+    let maker = studio.new_video(|_| ()).await;
+    studio.finish(&maker).await;
+    maker.production.change(|video| {
+        video.is_beat = true;
+        video.chosen_tools = vec![("pick_shots".into(), StepName::Script)];
+    });
+    let build = maker.production.folder().join("build");
+    fs::create_dir_all(build.join("sheets")).unwrap();
+    let duration = (count * 5).max(32);
+    let sources = json!([{"index":0,"title":"Play","channel":"Team","duration":duration,"url":"","is_free":true,
+        "parts":[{"index":0,"folder":"part","start":0,"end":duration,"offset":0}]}]);
+    fs::write(build.join("beat-sources.json"), sources.to_string()).unwrap();
+    let shots: Vec<_> = (0..count)
+        .map(|i| {
+            json!({
+                "id":i+1, "source":0,"part":0,"start":i*5,"end":i*5+5,"thumb_at":i*5+2,
+                "active_box":{"x0":0,"x1":1,"y0":0,"y1":1},
+                "is_black":false,"is_interview":false,"is_title_card":false
+            })
+        })
+        .collect();
+    let catalog = json!({"shots":shots,"voices":[],"sheets":[]});
+    fs::write(build.join("beat-catalog.json"), catalog.to_string()).unwrap();
+    maker
+}
+
+#[tokio::test]
+async fn an_empty_selection_uses_one_picker_turn_and_no_replan() {
+    let studio = Studio::open();
+    let maker = cached_montage(&studio, 6).await;
+    let build = maker.production.folder().join("build");
+    let marker = "You are editing a beat-synced video montage";
+    let asked = studio.rule(marker, r#"{"chapters":[{"shots":[]}]}"#, "");
+    let error = maker.choose_beat_shots("").await.unwrap_err();
+    assert!(error.to_string().contains("selected no shots"), "{error}");
+    assert!(!maker.may_plan_again(StepName::Script, &error));
+    let prompt = fs::read_to_string(asked).unwrap();
+    assert_eq!(prompt.matches(marker).count(), 1);
+    assert!(!prompt.contains("half the beat count"));
+    assert!(prompt.contains("Limited footage"));
+    assert!(!build.join("beat-plan.json").exists());
+}
+
+#[tokio::test]
+async fn a_corrected_pick_reports_the_timed_result_and_discards_agent_excuses() {
+    let studio = Studio::open();
+    let maker = cached_montage(&studio, 1).await;
+    studio.rule("You are editing a beat-synced video montage", r#"{"chapters":[{"shots":[42]}]}"#, "");
+    let fixed = r#"{"chapters":[{"shots":[1]}],"answer":"I cannot make a montage. Pick at least 17 shots."}"#;
+    let asked = studio.rule("Your last answer had these mistakes", fixed, "");
+    let summary = maker.choose_beat_shots("").await.unwrap();
+    assert!(fs::read_to_string(asked).unwrap().contains("Shot #42"));
+    assert!(summary.contains("1 shot."), "{summary}");
+    assert!(!summary.contains("cannot") && !summary.contains("17 shots"));
+    let saved = fs::read_to_string(maker.production.folder().join("build/beat-plan.json")).unwrap();
+    let timed: Value = serde_json::from_str(&saved).unwrap();
+    assert_eq!(timed["shots"].as_array().unwrap().len(), 1);
+    assert!(!saved.contains("cannot"));
+}
+
+fn saved_montage(maker: &Maker) -> Value {
+    serde_json::from_slice(&fs::read(maker.production.folder().join("build/beat-plan.json")).unwrap()).unwrap()
+}
+
+#[tokio::test]
+async fn ample_footage_keeps_the_edit_after_three_overlapping_voice_replies() {
+    let studio = Studio::open();
+    let maker = cached_montage(&studio, 96).await;
+    maker.production.change(|video| video.idea = "Make a 20 second video".into());
+    let voice = |start| json!({"source":0, "part":0, "start":start, "end":start+8, "text":"Team ready"});
+    let reply = json!({"chapters":[
+        {"name":"Start","shots":(1..=6).collect::<Vec<_>>(),"voices":[voice(0),voice(8)]},
+        {"name":"Finish","shots":(7..=20).collect::<Vec<_>>(),"voices":[voice(16)]}
+    ]});
+    let marker = "You are editing a beat-synced video montage";
+    let asked = studio.rule(marker, &reply.to_string(), "");
+    let result = maker.choose_beat_shots("").await;
+    let prompt = fs::read_to_string(asked).unwrap();
+    assert_eq!(prompt.matches(marker).count(), 3);
+    assert_eq!(prompt.matches("fit without overlapping").count(), 2);
+    result.unwrap();
+    let timed = saved_montage(&maker);
+    assert_eq!(timed["voices"].as_array().unwrap().len(), 2);
+    assert_eq!(timed["shots"].as_array().unwrap().len(), 20);
+}
+
+#[tokio::test]
+async fn six_shots_use_the_fitted_sequence_after_two_invalid_selections() {
+    let studio = Studio::open();
+    let maker = cached_montage(&studio, 6).await;
+    let marker = "You are editing a beat-synced video montage";
+    let asked = studio.rule(marker, r#"{"chapters":[{"name":"Kickoff","shots":[99]}]}"#, "");
+    maker.choose_beat_shots("").await.unwrap();
+    let prompt = fs::read_to_string(asked).unwrap();
+    assert_eq!(prompt.matches(marker).count(), 2);
+    let timed = saved_montage(&maker);
+    assert_eq!(timed["chapters"][0]["name"], "Kickoff");
+    let ids: Vec<_> = timed["shots"].as_array().unwrap().iter().map(|s| s["shot_id"].as_u64().unwrap()).collect();
+    assert_eq!(ids, [1, 2, 3, 4, 5, 6]);
+}
+
+#[tokio::test]
+async fn interview_only_footage_is_offered_and_accepted() {
+    let studio = Studio::open();
+    let maker = cached_montage(&studio, 1).await;
+    let file = maker.production.folder().join("build/beat-catalog.json");
+    let mut catalog: Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+    catalog["shots"][0]["is_interview"] = json!(true);
+    fs::write(file, catalog.to_string()).unwrap();
+    let marker = "You are editing a beat-synced video montage";
+    let asked = studio.rule(marker, r#"{"chapters":[{"shots":[1]}]}"#, "");
+    maker.choose_beat_shots("").await.unwrap();
+    let prompt = fs::read_to_string(asked).unwrap();
+    assert_eq!(prompt.matches(marker).count(), 1);
+    assert!(prompt.contains("#1: S1"));
+    assert_eq!(saved_montage(&maker)["shots"][0]["shot_id"], 1);
+}

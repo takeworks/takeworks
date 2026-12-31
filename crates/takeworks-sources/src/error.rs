@@ -24,6 +24,10 @@ pub enum Error {
 
     #[error("{site} does not let this video be read: it is private or blocked, or the network is down")]
     VideoRefused { site: &'static str },
+    #[error(
+        "YouTube wants proof that this network is not a bot. Try again later, or download the video and drag the file here"
+    )]
+    AskedForProof,
     #[error("{0} does not let this video be read without a login. Download the video, then drag the file here")]
     LoginNeeded(&'static str),
     #[error("This link is not a single video. Paste the link of exactly one video")]

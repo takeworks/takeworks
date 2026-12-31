@@ -1,3 +1,5 @@
+import { routeSkill } from "@/lib/chat-skill"
+import { SkillReply, useReading } from "@/parts/chat-skill"
 import { CellButton } from "@/parts/cell-button"
 import { hasEnglishVoice } from "@/parts/setup"
 import { BrandMark } from "@/parts/logo"
@@ -50,12 +52,23 @@ function IdeaStart() {
 
   /** Somebody who went on to something else meanwhile stays there. */
   const open = (h: string) => { if (form.current) go(h) }
+  const reading = useReading(START)
   const created = async (e: FormEvent) => {
     e.preventDefault()
     const clips = openProject.clips
     if (!m.hasText && !clips.length) return m.about.current!.focus()
-    if (busy) return
+    if (busy || reading) return
     setBusy(true)
+    const options = { project: project_, skip_style: skipStyle, [pickedByHand.current ? "aspect" : "default_aspect"]: aspect }
+    try {
+      const routed = await routeSkill(START, m.v.trim(), clips, options)
+      if (routed === "blocked") { setBusy(false); return }
+      if (routed) {
+        if (unsent(START).text === m.v) m.setText("")
+        setBusy(false)
+        return
+      }
+    } catch (error) { notify((error as Error).message); setBusy(false); return }
     if (clips.length) {
       // their own footage: it goes on a timeline, and the agent works on that same timeline when it was asked something
       const files = openProject.files.map(({ name, wording }) => ({ name, wording }))
@@ -85,7 +98,9 @@ function IdeaStart() {
       <div className="top2">
         <BrandMark c="homeMark_" />
         <h1>{$t`What's the story today?`}</h1>
+        <SkillReply retry={() => form.current?.requestSubmit()} box={START} />
         <form className={`ask${openProject.drop_at ? " drop_at" : ""}`} ref={form} onSubmit={created}>
+          {reading && <div className="readingRequest" role="status">{$t`Reading your request`}</div>}
           {openProject.row}
           {m.o}
           <div className="row">
@@ -93,7 +108,7 @@ function IdeaStart() {
             <CellButton music={converting ? $t`Uploading recording` : $t`Use your own voice`} loading={converting} icon={<Icon n="mic" />} onClick={() => fileInput.current!.click()} />
             <input type="file" ref={fileInput} accept="audio/*,video/*" hidden onChange={(e) => { void sendRecording(e.target.files?.[0]); e.target.value = "" }} />
             <i className="spacer_" /><QuotaButton /><ModelButton />
-            <CellButton music={$t`Start`} shortcut="Enter" type="submit" variant="primary" className="roundBtn_" loading={busy} disabled={!m.hasText && !openProject.clips.length} icon={<Icon n="up" />} />
+            <CellButton music={$t`Start`} shortcut="Enter" type="submit" variant="primary" className="roundBtn_" loading={busy} disabled={busy || reading || (!m.hasText && !openProject.clips.length)} icon={<Icon n="up" />} />
           </div>
           <div className="don" aria-hidden="true">{$t`Drop clips, photos, music, text files or a folder here`}</div>
           {m.board}

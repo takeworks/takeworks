@@ -65,6 +65,7 @@ pub async fn handle(c: &Arc<Gateway>, r: Request) -> Result<Response, Request> {
             | "style"
             | "music-drop"
             | "templates"
+            | "chat-output"
             | "template-jobs"
             | "template-file"
             | "footage"
@@ -106,6 +107,10 @@ pub async fn handle(c: &Arc<Gateway>, r: Request) -> Result<Response, Request> {
         }
         "templates" if has(&input, "from_video") => template_work::save_video(c, input).await,
         "templates" => templates(c, input).await,
+        "chat-output" => Ok(c
+            .desk
+            .chat_output(input["text"].as_str().unwrap_or_default(), input["open"].as_str().unwrap_or_default())
+            .await),
         "template-jobs" => template_work::jobs(c, input).await,
         "footage-edit" => edit_footage(c, input).await,
         "footage-folders" => change_folders(c, input).await,

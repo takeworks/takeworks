@@ -262,8 +262,24 @@ pub(super) fn footage_links(idea: &str) -> Vec<String> {
 /// How much of each page the agent sees when it decides.
 const GLIMPSE: usize = 400;
 
-/// What is there already, for the agent to read. `sources` are the pages that were read.
+/// Only the planner needs the history of abandoned attempts to avoid repeating them.
 fn state(video: &Video, sources: &[Source]) -> String {
+    let mut text = message_state(video, sources);
+    for failure in &video.failures {
+        let _ = write!(text, "\n- Previous attempt, not current status. ERROR: {failure}");
+    }
+    text
+}
+
+fn current_failure(video: &Video) -> Option<&String> {
+    video.failures.last().filter(|failure| {
+        video.chosen_tools.iter().any(|(tool, step)| {
+            !video.steps.is_done(*step) && failure.split_once(':').is_some_and(|(id, _)| id == tool)
+        })
+    })
+}
+
+fn message_state(video: &Video, sources: &[Source]) -> String {
     let mut lines = Vec::new();
     for (id, step) in video.chosen_tools.iter().filter(|(_, step)| video.steps.is_done(*step)) {
         let told = match step {
@@ -294,7 +310,6 @@ fn state(video: &Video, sources: &[Source]) -> String {
         };
         lines.push(format!("- {id}: done. {told}"));
     }
-    lines.extend(video.failures.iter().map(|failure| format!("- ERROR: {failure}")));
     if lines.is_empty() { "- Nothing done yet.".into() } else { lines.join("\n") }
 }
 
@@ -468,7 +483,7 @@ impl Maker {
                 self.say(question);
                 return Ok(());
             }
-            if let Some(failure) = video.failures.last() {
+            if let Some(failure) = current_failure(&video) {
                 if failure.starts_with(Tool::Draw.id()) {
                     // it is drawn again as it was planned, until it failed too often
                     return Ok(());
@@ -492,6 +507,10 @@ impl Maker {
         }
         self.production.change(|video| {
             let Some((tool, _)) = video.chosen_tools.iter().find(|(_, filled)| *filled == step) else { return false };
+            // The picker already handles correctable replies. Replanning cannot supply missing footage or intent.
+            if tool == Tool::PickShots.id() && matches!(error, Error::Refused(_)) {
+                return false;
+            }
             video.failures.push(format!("{tool}: {}", cut(&error.to_string(), 300)));
             if video.failures.len() > MOST_FAILURES {
                 return false;
@@ -505,9 +524,14 @@ impl Maker {
     /// agent did not answer. `request` is the message with everything that came with it.
     pub(super) async fn choose_for_message(
         &self,
-        message: &Message,
+        message: Option<&Message>,
         request: &str,
     ) -> Result<Option<Map<String, Value>>> {
+        // Before submission only learn_skill can take over. Even queuing an ordinary
+        // message can interrupt drawing or accept a review, so decide before either.
+        let Some(message) = message else {
+            return Ok(self.desk.skill_tool(request, Some(&self.video())).await);
+        };
         let full = cut(&self.full_request().await?, 3000);
         let video = self.video();
         let before = said_before(&video, message.at);
@@ -582,7 +606,7 @@ impl Maker {
         let state = if video.chosen_tools.is_empty() {
             format!("- Narration: {}", cut(&video.script.join(" / "), 1500))
         } else {
-            state(&video, &self.read_sources()?)
+            message_state(&video, &self.read_sources()?)
         };
         let list: String = tools.iter().map(|(name, about)| format!("- {name}: {about}\n")).collect();
         let language = video.talk_language(self.app_language()).name();
@@ -763,6 +787,24 @@ mod tests {
         }
         assert_eq!(video_link(&format!("cut this music video {song}")).as_deref(), Some(song));
         assert_eq!(video_links(&format!("{song} {talk}")), [song, talk], "nothing said, so as written");
+    }
+
+    #[test]
+    fn message_after_montage_does_not_blame_an_abandoned_source_search() {
+        let mut beat = video("Make a montage https://youtu.be/aaaaaaaaaaa");
+        beat.failures.push("find_sources_tool: almost no speech".into());
+        plan(&mut beat, vec![call("pick_shots", json!({}), false)]);
+        assert!(current_failure(&beat).is_none());
+        beat.failures.push("pick_shots: earlier attempt".into());
+        assert!(current_failure(&beat).is_some());
+        for step in [StepName::Sources, StepName::Script, StepName::Voice, StepName::Visuals, StepName::Check] {
+            beat.steps.get(step).state = StepState::Done;
+        }
+        assert!(current_failure(&beat).is_none());
+        let message = message_state(&beat, &[]);
+        assert!(message.contains("cut_to_beat: done"));
+        assert!(!message.contains("speech") && !message.contains("earlier attempt"));
+        assert!(state(&beat, &[]).contains("find_sources_tool: almost no speech"));
     }
 
     #[test]

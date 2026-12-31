@@ -545,6 +545,78 @@ fn build_word_times(recognized: &[BeatVoiceLine], voice: &ChosenVoice, at: f64, 
     (0..caption_words.len()).map(|i| at + duration * (i as f64 / n)).collect()
 }
 
+/// Earliest chronological sequence that covers every slot at normal pace.
+/// Return how far to advance so later chapters cannot reuse or go behind it.
+fn matching_shots(
+    beats: &[f64],
+    kind: SectionKind,
+    count: usize,
+    shots: &[&BeatShotCandidate],
+) -> Option<(Vec<usize>, usize)> {
+    if shots.len() < count {
+        return None;
+    }
+    let mut available = shots.iter();
+    let mut cursor = 0;
+    let mut ids = Vec::new();
+    for span in distribute_beats(beats.len() - 1, count, kind, Pace::Normal) {
+        let length = beats[cursor + span] - beats[cursor];
+        let shot = available.find(|s| s.duration() + DURATION_TOLERANCE >= length)?;
+        ids.push(shot.id);
+        cursor += span;
+    }
+    Some((ids, shots.len() - available.len()))
+}
+
+/// Return no suggestions when the original targets fit. Otherwise provide a
+/// feasible sequence for each chapter. The picker can still substitute other shots.
+pub(super) fn fit_song(song: &mut SongWindow, candidates: &[BeatShotCandidate]) -> Option<Vec<Vec<usize>>> {
+    let mut seen = BTreeSet::new();
+    let allow_flagged = BeatShotCandidate::allow_flagged(candidates);
+    let mut shots: Vec<_> = candidates.iter().filter(|s| seen.insert(s.id) && s.usable(allow_flagged)).collect();
+    shots.sort_by(|a, b| a.source.cmp(&b.source).then(a.start.total_cmp(&b.start)));
+    let mut available = shots.as_slice();
+    if !song.chapters.is_empty()
+        && song.chapters.iter().all(|ch| {
+            let beats = &song.beats[ch.start_beat..=ch.end_beat];
+            let Some((_, used)) = matching_shots(beats, ch.kind, ch.target_shots, available) else {
+                return false;
+            };
+            available = &available[used..];
+            true
+        })
+    {
+        return Some(Vec::new());
+    }
+
+    // Prefer keeping chapter boundaries, then fewer, longer cuts. Only the final
+    // chapter may end early. Use the same beat allocation as the renderer.
+    let mut examples = Vec::new();
+    let mut remaining = shots.as_slice();
+    for ch in &mut song.chapters {
+        let original_end = ch.end_beat;
+        let fit = (ch.start_beat + 1..=original_end).rev().find_map(|end| {
+            let beats = &song.beats[ch.start_beat..=end];
+            (1..=(beats.len() - 1).min(remaining.len()))
+                .filter_map(|count| matching_shots(beats, ch.kind, count, remaining))
+                .min_by_key(|(_, used)| *used)
+                .map(|(ids, used)| (end, ids, used))
+        });
+        let Some((end, ids, used)) = fit else { break };
+        ch.end_beat = end;
+        ch.end_sec = song.beats[end] - song.start;
+        ch.target_shots = ids.len();
+        examples.push(ids);
+        remaining = &remaining[used..];
+        if end != original_end || remaining.is_empty() {
+            break;
+        }
+    }
+    song.chapters.truncate(examples.len());
+    song.beats.truncate(song.chapters.last()?.end_beat + 1);
+    Some(examples)
+}
+
 /// Checks an agent's `BeatPlan` and returns concrete mistakes to fix before rendering.
 pub(super) fn validate_plan(
     plan: &BeatPlan,
@@ -552,19 +624,20 @@ pub(super) fn validate_plan(
     candidates: &[BeatShotCandidate],
     sources: &[BeatSource],
     recognized: &[BeatVoiceLine],
+    constrained: bool,
 ) -> Vec<String> {
     let mut mistakes = Vec::new();
     if plan.chapters.is_empty() {
         mistakes.push("No chapters were returned. Return one chapter for each song chapter.".into());
         return mistakes;
     }
-    if plan.chapters.len() < 2 && song.chapters.len() >= 2 {
-        mistakes.push(format!(
-            "Only 1 chapter was returned, but the song has {} chapters. Match the song chapters.",
-            song.chapters.len()
-        ));
+    if constrained && plan.chapters.len() != song.chapters.len() {
+        mistakes.push(format!("Return exactly {} chapters to match the song.", song.chapters.len()));
+    } else if plan.chapters.len() < 2 && song.chapters.len() >= 2 {
+        mistakes.push("Only one chapter was returned. Use at least two chapters.".into());
     }
 
+    let allow_flagged = BeatShotCandidate::allow_flagged(candidates);
     let song_chapters = align_chapters(song, plan.chapters.len());
     let mut used_shots: BTreeSet<usize> = BTreeSet::new();
     let mut last_chapter_time_by_source: std::collections::BTreeMap<usize, f64> = std::collections::BTreeMap::new();
@@ -589,7 +662,11 @@ pub(super) fn validate_plan(
                 (SectionKind::Loud, Pace::Slower) => 4.5,
                 (SectionKind::Quiet, _) => 4.5,
             };
-            let min_shots = ((ch_beats as f64 / max_avg).ceil() as usize).clamp(2, ch_beats.max(1));
+            let minimum = ((ch_beats as f64 / max_avg).ceil() as usize).max(2);
+            let min_shots = minimum.min(if constrained { s.target_shots } else { ch_beats });
+            if chapter.shots.len() > ch_beats {
+                mistakes.push(format!("{label} has more shots than beats. Pick at most {ch_beats}."));
+            }
             if chapter.shots.len() < min_shots {
                 mistakes.push(format!(
                     "{label} only has {} shot(s) for {} beats; pick at least {} shots so cuts stay on the beat.",
@@ -617,13 +694,13 @@ pub(super) fn validate_plan(
             if cand.is_black {
                 mistakes.push(format!("Shot #{} is black or blank ({label}). Pick a visible shot.", shot.id));
             }
-            if cand.is_title_card {
+            if !allow_flagged && cand.is_title_card {
                 mistakes.push(format!(
                     "Shot #{} looks like a title card or logo slate ({label}). Pick real action footage.",
                     shot.id
                 ));
             }
-            if cand.is_interview {
+            if !allow_flagged && cand.is_interview {
                 mistakes.push(format!(
                     "Shot #{} looks like a talking-head interview ({label}). Avoid interviews.",
                     shot.id
@@ -790,6 +867,77 @@ mod tests {
     }
 
     #[test]
+    fn ample_footage_accepts_two_chapters_for_a_longer_song() {
+        let mut song = select_song_window(&sample_song(), String::new(), String::new(), true, 34.49);
+        let shots: Vec<_> = (1..=96).map(|i| candidate(i, 0, i as f64 * 5.0, 5.0)).collect();
+        assert_eq!(fit_song(&mut song, &shots), Some(vec![]));
+        assert!(song.chapters.len() > 2);
+        let mut ids = 1..;
+        let chapters = align_chapters(&song, 2)
+            .into_iter()
+            .map(|ch| BeatChapter {
+                name: String::new(),
+                voices: Vec::new(),
+                shots: ids
+                    .by_ref()
+                    .take(ch.end_beat - ch.start_beat)
+                    .map(|id| ChosenShot { id, focus_x: 0.5, offset: 0.0 })
+                    .collect(),
+            })
+            .collect();
+        let plan =
+            BeatPlan { name: String::new(), pace: Pace::Normal, show_captions: false, caption_size: 1.0, chapters };
+        assert_eq!(validate_plan(&plan, &song, &shots, &[], &[], false), Vec::<String>::new());
+        assert!(validate_plan(&plan, &song, &shots, &[], &[], true).iter().any(|e| e.contains("exactly")));
+    }
+
+    #[test]
+    fn six_shots_in_32_seconds_fit_a_34_49_second_song() {
+        let mut map = sample_song();
+        map.beats = (0..=68).map(|i| i as f64 * 34.49 / 68.0).collect();
+        map.drops.clear();
+        let mut song = select_song_window(&map, String::new(), String::new(), true, 34.49);
+        assert!((song.beats.last().unwrap() - 34.49).abs() < 1e-6);
+        let candidates: Vec<_> = (0..6).map(|i| candidate(i + 1, 0, i as f64 * 32.0 / 6.0, 32.0 / 6.0)).collect();
+        let ids = fit_song(&mut song, &candidates).unwrap();
+        assert_eq!(song.chapters.iter().map(|ch| ch.target_shots).sum::<usize>(), 6);
+        assert!(song.beats.last().unwrap() - song.start <= 32.0);
+        let plan = BeatPlan {
+            name: String::new(),
+            pace: Pace::Normal,
+            show_captions: false,
+            caption_size: 1.0,
+            chapters: ids
+                .into_iter()
+                .map(|ids| BeatChapter {
+                    name: String::new(),
+                    voices: vec![],
+                    shots: ids.into_iter().map(|id| ChosenShot { id, focus_x: 0.5, offset: 0.0 }).collect(),
+                })
+                .collect(),
+        };
+        assert_eq!(validate_plan(&plan, &song, &candidates, &[], &[], true), Vec::<String>::new());
+        let timed = build_timed_montage(&song, &plan, &candidates, &[]);
+        assert_eq!(timed.shots.len(), 6);
+        assert!(timed.total_duration > 0.0 && timed.total_duration <= 32.0 + 1.2);
+    }
+
+    #[test]
+    fn flagged_duplicate_and_too_short_candidates_do_not_buy_beats() {
+        let mut song = select_song_window(&sample_song(), String::new(), String::new(), true, 34.49);
+        let mut shots: Vec<_> = (1..=4).map(|id| candidate(id, 0, 0.0, 4.0)).collect();
+        shots[0].is_interview = true;
+        shots[1].is_black = true;
+        shots[2].is_title_card = true;
+        shots[3].end = 0.1;
+        assert!(fit_song(&mut song.clone(), &shots).is_none());
+        shots.push(candidate(5, 0, 0.0, 1.1));
+        shots.push(shots.last().unwrap().clone());
+        assert_eq!(fit_song(&mut song, &shots), Some(vec![vec![5]]));
+        assert_eq!(song.beats.len(), 3);
+    }
+
+    #[test]
     fn exact_30fps_beat_rounding_has_zero_cumulative_drift() {
         // Non-integer frames per beat: 127.3 BPM -> 0.47132757s/beat -> ~14.1398 frames/beat.
         let beat_sec = 60.0 / 127.3;
@@ -842,9 +990,11 @@ mod tests {
                     voices: Vec::new(),
                 },
             ],
-            answer: String::new(),
         };
-        let timed = build_timed_montage(&song, &plan, &cands, &[]);
+        let mut ample = song.clone();
+        assert_eq!(fit_song(&mut ample, &cands), Some(vec![]));
+        assert_eq!(serde_json::to_value(&ample).unwrap(), serde_json::to_value(&song).unwrap());
+        let timed = build_timed_montage(&ample, &plan, &cands, &[]);
         // Every single shot cut must sit within half a frame (<= 16.7 ms) of its exact beat time.
         for shot in &timed.shots {
             let cut_sec = shot.start_frame as f64 / BEAT_FPS;
@@ -1006,9 +1156,8 @@ mod tests {
                     voices: Vec::new(),
                 },
             ],
-            answer: String::new(),
         };
-        let mistakes = validate_plan(&bad_plan, &song, &cands, &sources, &voices);
+        let mistakes = validate_plan(&bad_plan, &song, &cands, &sources, &voices, false);
         let joined = mistakes.join("\n");
         assert!(joined.contains("used twice"), "{joined}");
         assert!(joined.contains("black"), "{joined}");

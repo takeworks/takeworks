@@ -1,0 +1,8 @@
+/* A reference strip stays inside the chat even in the floating studio panel. */
+.skillReply { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; margin:16px 0; padding:16px; border:1px solid color-mix(in srgb,currentColor 16%,transparent); border-radius:16px; text-align:left; overflow-wrap:anywhere }
+.skillReply small { opacity:.7 }
+.skillReply > div { display:flex; align-items:center; flex-wrap:wrap; gap:8px }
+.skillReply select { max-width:100% }
+.skillReply > .skillFrames { flex-wrap:nowrap; overflow:auto; gap:4px }
+.skillFrames img { height:92px; border-radius:5px }
+.readingRequest { padding:10px 16px 0; font-size:13px; text-align:left }

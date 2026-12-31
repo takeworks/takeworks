@@ -34,6 +34,7 @@ mod recording;
 mod rewind;
 mod scenes;
 mod script;
+mod skill;
 mod small_pictures;
 mod sources;
 mod sped;

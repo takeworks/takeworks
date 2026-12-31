@@ -19,7 +19,7 @@ let s: Store = {
   narrow: false, scenesCompact: false, drawer: false, // narrow, scenesCompact: sidebar, the Scenes panel shows only images (written by lib/panels.ts); drawer: sidebar being dragged open
 }
 const transcribe = new Set<() => void>()
-const subscribe = (f: () => void) => (transcribe.add(f), () => void transcribe.delete(f))
+export const subscribe = (f: () => void) => (transcribe.add(f), () => void transcribe.delete(f))
 export const read = () => s
 /** Edited on a timeline. A video filled in from a form has no agent either, but keeps the usual workspace. */
 export const hasTimeline = (p?: { by_hand?: boolean; fill_in_skill?: string | null } | null) => !!p?.by_hand && !p.fill_in_skill

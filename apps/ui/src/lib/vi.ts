@@ -2,6 +2,12 @@
 // only a note that tells two meanings of the same English words apart.
 
 export const UI: Record<string, string> = {
+  "Reading your request": "Đang đọc yêu cầu của bạn",
+  "Which video should I learn from? Send a link, attach a file or choose a video.": "Bạn muốn mình học từ video nào? Gửi link, đính kèm file hoặc chọn video nhé.",
+  "View and edit": "Xem và chỉnh sửa",
+  "Learning a skill": "Đang học skill",
+  "Learning stopped": "Đã dừng học skill",
+  "Making your video": "Đang làm video của bạn",
   "Resize sidebar": "Đổi cỡ thanh bên",
   "Sidebar": "Thanh bên",
   "Scenes panel": "Bảng cảnh",
@@ -1233,6 +1239,13 @@ export const UI: Record<string, string> = {
 
 /** Messages the Rust side sends in English, for the Vietnamese interface. {0} is a part that changes. */
 export const FROM_ENGLISH: Record<string, string> = {
+  "YouTube wants proof that this network is not a bot. Try again later, or download the video and drag the file here": "YouTube đang chặn mạng này vì nghi là bot. Bạn thử lại sau, hoặc tải video về máy rồi kéo file vào đây",
+  "No footage was downloaded. Add a working video link for the montage.": "Chưa tải được footage nào. Bạn thêm một link video xem được để dựng montage nhé.",
+  "No visible shots fit the music. Add footage with longer, clear scenes.": "Không có cảnh nào rõ và đủ dài để khớp nhạc. Bạn thêm footage có cảnh dài và rõ hơn nhé.",
+  "The agent returned an unreadable shot list. Press Try again.": "Agent trả về danh sách cảnh không đọc được. Bạn bấm Thử lại nhé.",
+  "None of the selected shots are visible in the footage. Choose other moments or add another clip.": "Các cảnh được chọn đều không thấy hình. Bạn chọn đoạn khác hoặc thêm clip nhé.",
+  "The agent selected no shots. If you want a montage, say which moments to include or add another clip.": "Agent chưa chọn cảnh nào. Nếu bạn muốn dựng montage, hãy nói rõ muốn lấy đoạn nào hoặc thêm clip nhé.",
+  "The agent did not say whether to learn a skill or make a video. Try again": "Agent chưa xác định được bạn muốn học skill hay làm video. Bạn thử lại nhé",
   "This cannot move like that": "Phần này không chuyển động như vậy được",
   "This part is not there at that moment": "Phần này không có ở thời điểm đó",
   "There is no point at that moment": "Không có điểm nào ở thời điểm đó",

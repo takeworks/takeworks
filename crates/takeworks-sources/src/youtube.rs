@@ -287,6 +287,10 @@ fn words(list: &[&str]) -> Vec<OsString> {
 impl YtDlp {
     async fn details(&self, steps: &Steps, url: &str) -> Result<Option<Details>> {
         let answer = self.run(steps, &words(&["--skip-download", "-J"]), url, DETAILS_PATIENCE).await?;
+        // it is about the network, not the video, so "private or blocked" would send people the wrong way
+        if !answer.succeeded && answer.errors.contains("not a bot") {
+            return Err(Error::AskedForProof);
+        }
         Ok(Details::read(&answer.output).filter(|_| answer.succeeded))
     }
 
@@ -338,8 +342,11 @@ impl YtDlp {
             }
             tokio::time::sleep(Duration::from_millis(1500) * i).await;
             // YouTube sometimes refuses a link it has just given
-            if let Some(details) = self.details(steps, url).await? {
-                (picture, sound) = (details.picture(), details.sound());
+            match self.details(steps, url).await {
+                Ok(Some(details)) => (picture, sound) = (details.picture(), details.sound()),
+                // the slow way may still work
+                Ok(None) | Err(Error::AskedForProof) => {}
+                Err(e) => return Err(e),
             }
         }
         self.as_if_watching(steps, url, (from, to), folder).await?;
@@ -543,6 +550,8 @@ pub(crate) mod tests {
             let private = "echo 'Private video' >&2; exit 1";
             assert!(matches!(refused(private, "https://youtu.be/x").await, Error::VideoRefused { site: "YouTube" }));
             assert!(matches!(refused(private, "https://instagram.com/reel/x").await, Error::LoginNeeded("Instagram")));
+            let robot = "echo 'Sign in to confirm you’re not a bot.' >&2; exit 1";
+            assert!(matches!(refused(robot, "https://youtu.be/x").await, Error::AskedForProof));
             assert!(matches!(refused(live, "https://example.com/x").await, Error::NotOneVideo));
         }
 

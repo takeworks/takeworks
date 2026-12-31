@@ -20,7 +20,7 @@ use super::{
     ActiveBox, BeatCatalog, BeatChapter, BeatPlan, BeatShotCandidate, BeatSource, BeatVoiceLine, ChosenShot,
     ChosenVoice, DEFAULT_BEAT_SECONDS, Pace, RecognizedWord, SongWindow, TimedMontage,
     download::find_named_track,
-    timing::{build_timed_montage, select_song_window, validate_plan},
+    timing::{build_timed_montage, fit_song, select_song_window, validate_plan},
 };
 use crate::{
     Error, Result, answer,
@@ -66,20 +66,21 @@ impl Maker {
         let build = folder.join("build");
         let sources: Vec<BeatSource> = read_json(&build.join("beat-sources.json"))?;
         if sources.is_empty() {
-            return Err(Error::Refused("No downloaded footage was found for this montage."));
+            return Err(Error::Refused("No footage was downloaded. Add a working video link for the montage."));
         }
 
         // 1. Prepare and analyze the song (user song or built-in mood composition).
-        let song = self.prepare_beat_song().await?;
-        write_json(&build.join("beat-song.json"), &song)?;
+        let mut song = self.prepare_beat_song().await?;
 
         // 2. Detect shots, hear spoken lines, and draw contact sheets (reused on recut).
         let catalog = self.ensure_beat_catalog(&sources).await?;
+        let examples = fit_song(&mut song, &catalog.shots)
+            .ok_or(Error::Refused("No visible shots fit the music. Add footage with longer, clear scenes."))?;
 
         // 3. Ask the agent (with read access to the contact sheets folder) to choose chapters, shots & voices.
         self.production.step(if wish.is_empty() { "Choosing shots and voice lines" } else { "Recutting montage" });
         let request = self.full_request().await?;
-        let language = self.video().talk_language(self.app_language()).name();
+        let language = self.video().talk_language(self.app_language());
         let previous: Option<TimedMontage> =
             if wish.is_empty() { None } else { read_json(&build.join("beat-plan.json")).ok() };
         let base_prompt = build_pick_prompt(
@@ -90,15 +91,18 @@ impl Maker {
             &catalog,
             previous.as_ref(),
             self.video().cut_instructions.as_deref(),
-            language,
+            language.name(),
+            &examples,
         );
 
         let sheets_dir = build.join("sheets");
         let mut mistakes_note = String::new();
-        let mut best_valid: Option<BeatPlan> = None;
-        let mut last_parsed: Option<BeatPlan> = None;
+        let mut last_plan = None;
+        let constrained = !examples.is_empty();
 
-        for attempt in 0..3 {
+        // A constrained plan already includes a working sequence. Allow one correction.
+        let attempts = if constrained { 2 } else { 3 };
+        for attempt in 0..attempts {
             let prompt = format!("{base_prompt}{mistakes_note}");
             let turn = Turn {
                 effort: "medium".into(),
@@ -114,11 +118,15 @@ impl Maker {
                     "\n\nYour last answer was not valid JSON. Return ONLY one JSON object matching the schema.".into();
                 continue;
             };
-            let parsed = parse_beat_plan(&Value::Object(obj));
-            let mistakes = validate_plan(&parsed, &song, &catalog.shots, &sources, &catalog.voices);
-            last_parsed = Some(parsed.clone());
+            let mut parsed = selected_shots(&Value::Object(obj))?;
+            if constrained {
+                // The fitted counts already account for pace. A second slowdown would
+                // discard shots after validation and could overrun the remaining ones.
+                parsed.pace = Pace::Normal;
+            }
+            let mistakes = validate_plan(&parsed, &song, &catalog.shots, &sources, &catalog.voices, constrained);
+            last_plan = Some((parsed, mistakes.is_empty()));
             if mistakes.is_empty() {
-                best_valid = Some(parsed);
                 break;
             }
             mistakes_note = format!(
@@ -127,18 +135,16 @@ impl Maker {
             );
         }
 
-        let mut plan = best_valid
-            .or(last_parsed)
-            .ok_or_else(|| Error::Refused("The agent could not pick shots for this montage. Press Try again"))?;
-        sanitize_plan(&mut plan, &catalog.shots);
-        if plan.chapters.iter().all(|c| c.shots.is_empty()) {
-            return Err(Error::Refused("No valid shots were picked for this montage. Press Try again"));
+        let (mut plan, valid) =
+            last_plan.ok_or(Error::Refused("The agent returned an unreadable shot list. Press Try again."))?;
+        if !valid {
+            sanitize_plan(&mut plan, &catalog.shots, &sources, &examples)?;
         }
-
+        write_json(&build.join("beat-song.json"), &song)?;
         let timed = build_timed_montage(&song, &plan, &catalog.shots, &catalog.voices);
         write_json(&build.join("beat-plan.json"), &timed)?;
 
-        let answer_text = plan.answer.replace('—', ",").trim().to_owned();
+        let answer_text = montage_summary(&timed, language.is_english());
         let voice_lines: Vec<String> = timed.voices.iter().map(|v| v.text.clone()).collect();
         self.production.change(|video| {
             video.script = voice_lines;
@@ -720,6 +726,7 @@ fn build_pick_prompt(
     previous: Option<&TimedMontage>,
     cut_instructions: Option<&str>,
     language: &str,
+    examples: &[Vec<usize>],
 ) -> String {
     let mut source_list = String::new();
     for s in sources {
@@ -744,9 +751,22 @@ fn build_pick_prompt(
         );
     }
 
+    if !examples.is_empty() {
+        let _ = writeln!(
+            chapter_list,
+            "Limited footage: use the listed counts. IDs that fit in order, grouped by chapter: {examples:?}. Check visually before using them."
+        );
+    }
+
+    let allow_flagged = BeatShotCandidate::allow_flagged(&catalog.shots);
+    let shot_rule = if allow_flagged {
+        "The title and interview flags are estimates. Use the best visible shots even if flagged. Never pick black or blank frames."
+    } else {
+        "NEVER pick title cards, credits, text slates, channel logos, black/blank frames, or talking-head interviews."
+    };
     let mut shot_list = String::new();
     for s in &catalog.shots {
-        if s.is_black || s.is_title_card || s.is_interview {
+        if !s.usable(allow_flagged) {
             continue;
         }
         let _ = writeln!(
@@ -787,6 +807,11 @@ fn build_pick_prompt(
         voice_list = "(No spoken lines recognized in the downloaded footage.)\n".into();
     }
 
+    let pace_rule = if examples.is_empty() {
+        r#"Set `"pace"` to `"normal"`, `"slower"` (if they asked for slower cuts), or `"faster"` (if they asked for faster cuts)."#
+    } else {
+        "Use normal pace because the counts are already fitted to the available footage."
+    };
     let sheets = catalog.sheets.join(", ");
     let recut_block = if let Some(prev) = previous.filter(|_| !wish.is_empty()) {
         format!(
@@ -805,7 +830,7 @@ fn build_pick_prompt(
 
 CONTACT SHEETS IN THIS FOLDER: {sheets}
 IMPORTANT: Open and visually inspect EVERY contact sheet image ({sheets}) before choosing shots!
-- NEVER pick title cards, credits, text slates, channel logos, black/blank frames, or talking-head interviews.
+- {shot_rule}
 - Pick vivid, authentic action footage in chronological story order, with NO shot ID reused twice.
 
 SOURCES:
@@ -813,20 +838,20 @@ SOURCES:
 SONG: "{song_name}" ({bpm:.1} BPM, window {win_len:.1}s). The app computes all exact cut timings on whole beats; you only choose the chapters, ordered shots, framing, and 1-2 short voice lines per chapter.
 SONG CHAPTERS:
 {chapter_list}
-CANDIDATE SHOTS (each #ID matches the contact sheets; already filtered for blank/title/interview flags, but verify visually on the sheets):
+CANDIDATE SHOTS (each #ID matches the contact sheets; verify visually on the sheets):
 {shot_list}
 RECOGNIZED SPOKEN LINES (voice lines may come from ANY source, even a different source than the picture!):
 {voice_list}
 RULES:
 1. Return one chapter per song chapter (matching the song drops and story arc from start to finish).
-2. Inside each chapter, return roughly the requested number of shots in story order (NEVER fewer than half the beat count in a loud chapter, and avoid repeating visually identical consecutive frames). Each shot has `id` (from the contact sheets) and `focus_x` (0.0 left, 0.5 center, 1.0 right) so vertical framing centers on the subject. Avoid shots with burnt-in text banners covering the bottom, especially on the final shot.
-3. Aim for ONE short, iconic original radio/video voice line in EVERY chapter (about 3 to 5 voice lines total across the montage, at most 2 per chapter). Prefer authentic mission/radio calls (e.g., countdown, liftoff, go for staging/orbit, go for landing, Eagle has landed) over documentary narrator exposition. Copy exact `source`, `part`, `start`, `end` whole-phrase timestamps from RECOGNIZED SPOKEN LINES — never cut mid-word and never invent narrator lines. Noisy radio audio can cause speech recognition typos (for example "we have a liftoff" misheard as "we have enough time"): keep the exact timestamps and either fix obvious misheard words in `text` when sure from context, or skip garbled/repetitive lines.
+2. Inside each chapter, return roughly the requested number of shots in story order (avoid repeating visually identical consecutive frames). Each shot has `id` (from the contact sheets) and `focus_x` (0.0 left, 0.5 center, 1.0 right) so vertical framing centers on the subject. Avoid shots with burnt-in text banners covering the bottom, especially on the final shot.
+3. When available, aim for ONE short, iconic original radio/video voice line in EVERY chapter (about 3 to 5 voice lines total across the montage, at most 2 per chapter). Prefer authentic mission/radio calls (e.g., countdown, liftoff, go for staging/orbit, go for landing, Eagle has landed) over documentary narrator exposition. Copy exact `source`, `part`, `start`, `end` whole-phrase timestamps from RECOGNIZED SPOKEN LINES — never cut mid-word and never invent narrator lines. Noisy radio audio can cause speech recognition typos (for example "we have a liftoff" misheard as "we have enough time"): keep the exact timestamps and either fix obvious misheard words in `text` when sure from context, or skip garbled/repetitive lines.
 4. If a countdown or dramatic line should land its key word on a drop (for example `"zero"` landing right on liftoff drop), set `"anchor_word": "zero"` and `"anchor_at": "drop"`.
-5. Set `"pace"` to `"normal"`, `"slower"` (if they asked for slower cuts), or `"faster"` (if they asked for faster cuts).
-6. Write `"answer"` in {language} (2-3 plain sentences explaining the chapters, shots and voices you chose, no em dashes).
+5. {pace_rule}
+6. Write the title and chapter names in {language}. Use only descriptive names, no explanations or validation notes.
 
 Return ONLY one JSON object:
-{{"name": "short title under 48 chars", "pace": "normal", "show_captions": true, "caption_size": 1.0, "chapters": [{{"name": "Chapter name", "shots": [{{"id": 1, "focus_x": 0.5}}], "voices": [{{"source": 0, "part": 0, "start": 11.72, "end": 15.30, "text": "Three, two, one, zero", "anchor_word": "zero", "anchor_at": "drop"}}]}}], "answer": "..."}}"#,
+{{"name": "short title under 48 chars", "pace": "normal", "show_captions": true, "caption_size": 1.0, "chapters": [{{"name": "Chapter name", "shots": [{{"id": 1, "focus_x": 0.5}}], "voices": [{{"source": 0, "part": 0, "start": 11.72, "end": 15.30, "text": "Three, two, one, zero", "anchor_word": "zero", "anchor_at": "drop"}}]}}]}}"#,
         song_name = song.credit_name,
         bpm = song.bpm,
         win_len = song.beats.last().copied().unwrap_or(song.start) - song.start,
@@ -843,7 +868,6 @@ fn parse_beat_plan(value: &Value) -> BeatPlan {
     };
     let show_captions = value["show_captions"].as_bool().unwrap_or(true);
     let caption_size = value["caption_size"].as_f64().unwrap_or(1.0).clamp(0.7, 1.5);
-    let answer = value["answer"].as_str().unwrap_or_default().to_owned();
 
     let mut chapters = Vec::new();
     for ch in value["chapters"].as_array().into_iter().flatten() {
@@ -881,21 +905,126 @@ fn parse_beat_plan(value: &Value) -> BeatPlan {
             .collect();
         chapters.push(BeatChapter { name: ch_name, shots, voices });
     }
-    BeatPlan { name, pace, show_captions, caption_size, chapters, answer }
+    BeatPlan { name, pace, show_captions, caption_size, chapters }
 }
 
-/// Final safety net after retries: removes duplicate/unknown/black shot IDs so rendering never crashes.
-fn sanitize_plan(plan: &mut BeatPlan, candidates: &[BeatShotCandidate]) {
+/// Empty selections can mean the request was not for a montage. Never invent picks.
+fn selected_shots(value: &Value) -> Result<BeatPlan> {
+    let plan = parse_beat_plan(value);
+    if plan.chapters.iter().all(|ch| ch.shots.is_empty()) {
+        return Err(Error::Refused(
+            "The agent selected no shots. If you want a montage, say which moments to include or add another clip.",
+        ));
+    }
+    Ok(plan)
+}
+
+/// Recover a nonempty draft after the correction budget is spent. For scarce
+/// footage only the fitted sequence is known to cover the whole window.
+fn sanitize_plan(
+    plan: &mut BeatPlan,
+    candidates: &[BeatShotCandidate],
+    sources: &[BeatSource],
+    fitted: &[Vec<usize>],
+) -> Result<()> {
+    if !fitted.is_empty() {
+        plan.chapters = fitted
+            .iter()
+            .enumerate()
+            .map(|(index, ids)| {
+                let name = plan
+                    .chapters
+                    .get(index)
+                    .map(|ch| ch.name.clone())
+                    .unwrap_or_else(|| format!("Chapter {}", index + 1));
+                let shots = ids.iter().map(|&id| ChosenShot { id, focus_x: 0.5, offset: 0.0 }).collect();
+                BeatChapter { name, shots, voices: Vec::new() }
+            })
+            .collect();
+        return Ok(());
+    }
     let mut seen = std::collections::BTreeSet::new();
     for ch in &mut plan.chapters {
-        ch.shots.retain(|s| candidates.iter().any(|c| c.id == s.id && !c.is_black) && seen.insert(s.id));
+        ch.shots.retain(|s| candidates.iter().any(|c| c.id == s.id && c.usable(true)) && seen.insert(s.id));
+        // Rendering indexes the downloaded parts directly. Timing resolves overlaps.
+        ch.voices.retain(|v| {
+            sources
+                .get(v.source)
+                .and_then(|s| s.parts.get(v.part))
+                .is_some_and(|part| v.start >= part.start && v.end <= part.end)
+        });
     }
     plan.chapters.retain(|ch| !ch.shots.is_empty());
+    if plan.chapters.is_empty() {
+        return Err(Error::Refused(
+            "None of the selected shots are visible in the footage. Choose other moments or add another clip.",
+        ));
+    }
+    Ok(())
+}
+
+/// Describe only what survived timing, never the agent's draft or validation feedback.
+fn montage_summary(timed: &TimedMontage, english: bool) -> String {
+    let seconds = timed.total_duration;
+    let count = timed.shots.len();
+    if english {
+        let noun = if count == 1 { "shot" } else { "shots" };
+        format!("The montage runs {seconds:.1} seconds and uses {count} {noun}.")
+    } else {
+        format!("Video dài {seconds:.1} giây, gồm {count} cảnh.")
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ample_fallback_keeps_only_distinct_visible_shots_and_safe_voice_references() {
+        let shot = |id, is_black| BeatShotCandidate {
+            id,
+            source: 0,
+            part: 0,
+            start: 0.0,
+            end: 5.0,
+            thumb_at: 2.0,
+            active_box: ActiveBox::default(),
+            is_black,
+            is_title_card: false,
+            is_interview: false,
+        };
+        let mut shots = [shot(1, false), shot(2, true)];
+        let reply = serde_json::json!({"chapters":[
+            {"shots":[99,2]},
+            {"name":"Keep","shots":[1,1],"voices":[{"source":8,"start":0,"end":2,"text":"Bad source"}]},
+            {"shots":[1]}
+        ]});
+        let mut plan = selected_shots(&reply).unwrap();
+        sanitize_plan(&mut plan, &shots, &[], &[]).unwrap();
+        assert_eq!(plan.chapters.len(), 1);
+        assert_eq!(plan.chapters[0].name, "Keep");
+        assert_eq!(plan.chapters[0].shots.len(), 1);
+        assert_eq!(plan.chapters[0].shots[0].id, 1);
+        assert!(plan.chapters[0].voices.is_empty());
+
+        shots[0].is_black = true;
+        assert!(sanitize_plan(&mut plan, &shots, &[], &[]).is_err());
+    }
+
+    #[test]
+    fn empty_agent_selection_stops_without_retry_or_inventing_shots() {
+        let reply = serde_json::json!({"chapters":[{"shots":[]}], "answer":"pick at least 17 shots"});
+        let error = selected_shots(&reply).unwrap_err().to_string();
+        assert!(error.contains("selected no shots") && error.contains("which moments"));
+        assert!(!error.contains("Try again") && !error.contains("17"));
+    }
+
+    #[test]
+    fn agent_commentary_is_not_part_of_the_saved_plan() {
+        let reply = serde_json::json!({"chapters":[{"shots":[1]}], "answer":"No montage. Pick at least 17 shots."});
+        let plan = selected_shots(&reply).unwrap();
+        assert!(!serde_json::to_string(&plan).unwrap().contains("17 shots"));
+    }
 
     #[test]
     fn no_shot_touches_a_cut_of_the_original() {

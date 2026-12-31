@@ -12,15 +12,21 @@ function accept(L: TemplateJob[]) {
   if (fresh?.st === "running") timer = window.setTimeout(() => void viewLearning(), 900)
   else if (old?.st === "running" && fresh?.st === "done") void loadTemplates().then(() => { const m = read().templates.find((x) => x.slug === fresh.slug); if (m) notify(fresh.type === "demo" ? $t`Demo frames are ready for #${m.name}` : $t`Skill #${m.name} is ready`) })
   else if (old?.st === "running" && fresh?.st === "failed" && read().page !== "store") notify(translate(fresh.error))
+  return fresh
 }
 export const viewLearning = () => send<TemplateJob[]>("template-jobs").then(accept, () => { if (read().learned?.st === "running") timer = window.setTimeout(() => void viewLearning(), 2500) })
 export const learnLink = (url: string) => send<TemplateJob[]>("template-jobs", { url }).then(accept)
 export const learnVideo = (video: string) => send<TemplateJob[]>("template-jobs", { video }).then(accept)
 export const drawDemo = (demo: string) => send<TemplateJob[]>("template-jobs", { demo }).then(accept)
 /** Stop the running job, or dismiss the error message. */
-export const stopLearning = () => { const h = read().learned; if (h) void send<TemplateJob[]>("template-jobs", { stop: h.id }).then(() => { clearTimeout(timer); patch({ learned: null }) }) }
+export const stopLearning = () => {
+  const h = read().learned
+  if (h) void send<TemplateJob[]>("template-jobs", { stop: h.id }).then(() => {
+    if (read().learned?.id === h.id) { clearTimeout(timer); patch({ learned: null }) }
+  }, (e: Error) => notify(e.message))
+}
 export async function learnFile(f: File) {
   const r = await fetch(`/api/template-file?name=${encodeURIComponent(f.name)}`, { method: "POST", headers: { "X-SK": "1" }, body: f }), j = await r.json()
   if (!r.ok) throw Error(serverText(j.error) || $t`Something went wrong`)
-  accept(j as TemplateJob[])
+  return accept(j as TemplateJob[])
 }

@@ -1,4 +1,6 @@
 // Chat column: steps, messages, message box
+import { routeSkill } from "@/lib/chat-skill"
+import { SkillReply, useReading } from "@/parts/chat-skill"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, type RefObject } from "react"
 import { WorkingGlow } from "@/components/ui/knowns/chat-composer/chat-composer"
 import { TokenStream } from "@/components/ui/knowns/text-animation/token-stream"
@@ -139,17 +141,41 @@ function AgentConversation({ p, bar, toward, story, time, about }: { p: Video; b
     m.setText(hs.current.wording)
     m.about.current!.setSelectionRange(1e4, 1e4)
   }
-  const [picking, setPicking] = useState(false), openProject = useAttachments(p.id, (_, F) => void addClips(F, `video:${p.id}`).then((L) => L.length === 1 && m.mention(L[0].name)), () => setPicking(true)), sending = useRef(false)
+  const [picking, setPicking] = useState(false), openProject = useAttachments(p.id, (_, F) => void addClips(F, `video:${p.id}`).then((L) => L.length === 1 && m.mention(L[0].name)), () => setPicking(true), { keepsClips: true }), sending = useRef(false)
   const m = useTemplateInput({
     box: p.id, onPaste: openProject.instructions, folderPick: openProject.folderPick, pictureOnly: p.recorded, rows: 2, "aria-label": $t`Message the agent`, onKeyDown: shortcut,
     placeholder: notes.length ? $t`Add a message, or just send your notes` : p.waiting ? $t`Answer the agent` : p.running ? $t`The agent is working. You can still message it` : p.review ? $t`Sending a message keeps the new version` : byHand ? $t`What should change? Example: put the photo after the first clip` : $t`What should change? Example: make the cat bigger in the first scene`,
   })
+  const reading = useReading(p.id)
   const flush = async (e: FormEvent) => {
     e.preventDefault()
-    const item = readEdits().item, picked = about?.note(), text = m.v.trim(), A = openProject.ds, FILES = openProject.files, MUSIC = openProject.music
+    const item = readEdits().item, picked = about?.note(), A = openProject.ds, FILES = openProject.files, MUSIC = openProject.music
+    let text = m.v.trim()
     // if an item on the image is selected, send that spot along, so the agent does not have to guess
     const g: Note[] = item && text && time ? [...notes, { ...time(), text: itemName(item), item: item.p ? `${item.g}${item.l ? "." + item.l.split(" ").join(".") : ""}, ${item.p.join(" > ")}` : undefined }] : text && picked ? [...notes, picked] : notes
-    if (sending.current) return
+    if (sending.current || reading) return
+    const clips = openProject.clips
+    sending.current = true
+    try {
+      const routed = await routeSkill(p.id, text, clips, { project: p.project, aspect: p.aspect })
+      if (routed === "blocked") { cutNow.peak_at.current = true; scrollBox(); return }
+      if (routed) {
+        if (unsent(p.id).text === m.v) m.setText("")
+        cutNow.peak_at.current = true
+        scrollBox()
+        return
+      }
+      if (clips.length) {
+        const added = await addClips(clips, `video:${p.id}`)
+        openProject.setClips((unsent(p.id).clips ?? []).filter(f => !clips.includes(f)))
+        if (!text) {
+          if (added.length === 1) m.mention(added[0].name)
+          return
+        }
+        if (!added.length) return
+        text += added.map(c => " @" + c.name).join("")
+      }
+    } catch (error) { notify((error as Error).message); return } finally { sending.current = false }
     if (!text && !g.length && !A.length && !FILES.length && !MUSIC) return m.about.current!.focus()
     if (MUSIC && !text && !g.length && !A.length && !FILES.length) {
       openProject.setMusic(null)
@@ -174,7 +200,7 @@ function AgentConversation({ p, bar, toward, story, time, about }: { p: Video; b
     fly.started = null
     giveBack(p.id, { text, pictures: A, files: FILES, music: MUSIC }); changeNotes(p.id, (L) => [...notes, ...L])
   }
-  const hasSent = !!m.v.trim() || !!notes.length || !!openProject.ds.length || !!openProject.files.length || !!openProject.music
+  const hasSent = !!openProject.clips.length || !!m.v.trim() || !!notes.length || !!openProject.ds.length || !!openProject.files.length || !!openProject.music
   const stopButton = useRef<HTMLButtonElement>(null)
   useLayoutEffect(() => { if (!head.current && p.running) animate(stopButton.current, [{ opacity: 0, scale: 0.92 }, { opacity: 1, scale: 1 }]) }, [p.running])
   const stuck = !byHand && !p.running && !p.waiting && stepList(p).some(([k]) => { const s = stepOf(p, k).st; return s === "stopped" || (k !== "export" && s !== "done") })
@@ -200,6 +226,7 @@ function AgentConversation({ p, bar, toward, story, time, about }: { p: Video; b
         <ResultCard p={p} />
         {!byHand && <UsedFootage p={p} />}
         <Permission p={p} />
+        <SkillReply retry={() => form.current?.requestSubmit()} box={p.id} scroll={scrollBox} />
         <div className="floating">{(p.editing || !p.current || tail) && writing}</div>
       </div>
       <form className={`ask cmp${openProject.drop_at ? " drop_at" : ""}`} ref={form} onSubmit={flush}>
@@ -213,13 +240,14 @@ function AgentConversation({ p, bar, toward, story, time, about }: { p: Video; b
             {(n, i) => <div className="nt" data-n={n.k}><i>{i + 1}</i><span><NoteTime n={n} />{n.text}</span><button type="button" aria-label={$t`Remove note ${i + 1}`} onClick={() => patch({ notes: read().notes.filter((x) => x.k !== n.k) })}><Icon n="x" /></button></div>}
           </List>
         </div>
+        {reading && <div className="readingRequest" role="status">{$t`Reading your request`}</div>}
         {openProject.row}
         {m.o}
         <div className="row">
           {openProject.button}{openProject.musicButton}{m.button}<VoiceButton p={p} /><i className="spacer_" />
           <QuotaButton video={p.id} running={p.running} /><ModelButton lock={p.running} />
           {p.running && <CellButton music={$t`Stop agent`} id="stp" ref={stopButton} variant={hasSent ? "secondary" : "primary"} className="roundBtn_" icon={<Icon n="stop" />} onClick={() => work("stop")} />}
-          {(!p.running || hasSent) && <CellButton music={$t`Send`} shortcut="Enter" id="snd" type="submit" variant="primary" className="roundBtn_" icon={<Icon n="up" />} disabled={!hasSent} />}
+          {(!p.running || hasSent) && <CellButton music={$t`Send`} shortcut="Enter" id="snd" type="submit" variant="primary" className="roundBtn_" icon={<Icon n="up" />} loading={reading} disabled={reading || !hasSent} />}
         </div>
         <button type="button" className={`mn sub sm${cutNow.farFromBottom ? " shown" : ""}`} inert={!cutNow.farFromBottom} onClick={cutNow.drawBottom}><Icon n="down" />{$t`Latest`}</button>
         <div className="don" aria-hidden="true">{$t`Drop photos, music, text files or a folder here`}</div>

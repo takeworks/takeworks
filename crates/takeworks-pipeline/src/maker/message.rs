@@ -108,7 +108,7 @@ impl Maker {
     pub(super) async fn sort_beside(&self, message: &Message) -> Result<Option<Beside>> {
         if message.templates.is_empty() && !message.text.is_empty() {
             let request = self.request_of(message, &BOTH).await?;
-            if let Some(chosen) = self.choose_for_message(message, &request).await? {
+            if let Some(chosen) = self.choose_for_message(Some(message), &request).await? {
                 let is_wished = |tool| wish(&chosen, tool).is_some();
                 let is_known = |tool: &String| ["answer", "edit_script", "edit_visuals"].contains(&tool.as_str());
                 if !chosen.keys().all(is_known) {
@@ -160,7 +160,7 @@ impl Maker {
         let mut chosen = None;
         if !text.is_empty() || (is_cut || is_beat) && !message.notes.is_empty() {
             let request = self.request_of(&plain, &BOTH).await? + &extra;
-            chosen = self.choose_for_message(&message, &request).await?;
+            chosen = self.choose_for_message(Some(&message), &request).await?;
         }
         if let Some(tools) = chosen.as_ref().filter(|_| message.templates.is_empty()) {
             if let Some(answer) = wish(tools, "answer") {

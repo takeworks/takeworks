@@ -21,3 +21,19 @@ export function giveBack(box: string, { text = "", pictures = [], files = [], mu
 }
 /** Puts words after what is there. */
 export const append = (box: string, words: string) => { const { text } = unsent(box); change(box, { text: text + (text && !/\s$/.test(text) ? " " : "") + words }) }
+
+/** Remove only the attachments handed to a combined request, keeping later edits. */
+export function takeAttachments(box: string, sent: Unsent) {
+  const now = unsent(box)
+  change(box, {
+    pictures: now.pictures.filter(p => !sent.pictures.includes(p)),
+    files: now.files.filter(f => !sent.files.includes(f)),
+    music: now.music === sent.music ? null : now.music,
+    clips: now.clips?.filter(f => !sent.clips?.includes(f)),
+  })
+  for (const p of sent.pictures) URL.revokeObjectURL(p.url)
+}
+
+export function takeReference(box: string, file: File) {
+  change(box, { clips: unsent(box).clips?.filter(f => f !== file) })
+}

@@ -72,7 +72,7 @@ const LINK = /https:\/\/\S+/
 /** Paste a link or drop a video file: the app learns how it is made, then writes it up as a template. */
 function LearnFromVideo({ done }: { done: (running: boolean) => void }) {
   const { d, exit, ruler } = useBox(() => done(false)), [v, setV] = useState(""), [script, setError] = useState(""), [busy, setBusy] = useState(false), [above, setAbove] = useState(false), o = useRef<HTMLInputElement>(null), DS = useStore((s) => s.ds).filter((x) => x.mp4 && !x.running)
-  const send = async (f: () => Promise<void>) => {
+  const send = async (f: () => Promise<TemplateJob | null>) => {
     if (busy) return
     setError(""); setBusy(true)
     try { await f(); exit(() => done(true)) } catch (e) { setError((e as Error).message); setBusy(false) }
