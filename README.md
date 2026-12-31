@@ -24,6 +24,10 @@
   <img src="https://img.shields.io/badge/built%20with-Rust%20%2B%20React-444" alt="Built with Rust and React">
 </p>
 
+<p align="center">
+  <a href="https://macgrove.app/apps/takeworks"><img src="https://macgrove.app/badge/takeworks.svg" alt="Listed on MacGrove" width="256" height="58"></a>
+</p>
+
 ![TakeWorks: type a sentence, get a video](docs/images/banner.webp)
 
 An agent finds sources, writes the script, records the voice, draws every scene and mixes the sound. You change things by chatting, or by hand in the Studio. The result is an MP4 on your disk.
