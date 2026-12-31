@@ -82,23 +82,59 @@ async fn an_answer_to_the_first_question_keeps_the_question() {
 }
 
 #[tokio::test]
-async fn an_answer_after_a_failed_drawing_gets_it_drawn() {
+async fn it_asks_once_at_most() {
+    let studio = Studio::open();
+    let question = json!({"say": "", "calls": [], "ask": "Is it for children or adults?"}).to_string();
+    let plan = studio.rule("decide YOURSELF which to use", &question, "");
+    let maker = studio.new_video(|new| new.choices = None).await;
+    assert_eq!(studio.finish(&maker).await.waiting, Some(Waiting::Start));
+    assert!(fs::read_to_string(&plan).unwrap().contains(r#""ask": """#));
+
+    // the agent would ask again, and the video is made the usual way instead
+    send(&maker, "message", json!({"text": "I don't know"})).await;
+    let video = studio.finish(&maker).await;
+    // it gets as far as the voice, which is not installed here
+    assert!(video.waiting.is_none() && video.steps.is_done(StepName::Script), "{:?}", video.messages);
+    let plans = fs::read_to_string(plan).unwrap();
+    let plan = plans.rsplit("You are an agent that makes videos").next().unwrap();
+    assert!(plan.contains("Never ask them anything") && !plan.contains(r#""ask": """#), "{plan}");
+}
+
+#[tokio::test]
+async fn a_failed_drawing_is_drawn_again_without_a_question() {
     let studio = Studio::open();
     let calls = json!([{"tool": "no_voice", "input": {}}]);
-    studio.rule("decide YOURSELF which to use", &json!({"say": "", "calls": calls}).to_string(), "");
-    // the agent draws nothing, and then asks instead of trying again
+    studio.rule("decide YOURSELF which to use", &json!({"say": "I will draw it.", "calls": calls}).to_string(), "");
     studio.rule("index.html", "I could not draw it.", "");
     let question = json!({"say": "", "calls": [], "ask": "Shall I draw the cat myself?"}).to_string();
     studio.rule("ERROR: draw", &question, "");
     let maker = studio.new_video(|new| new.choices = None).await;
     let video = studio.finish(&maker).await;
-    assert_eq!(video.waiting, Some(Waiting::Start), "{:?}", video.error);
-    assert!(video.steps.is_done(StepName::Script) && !video.steps.is_done(StepName::Visuals));
+    assert_eq!((video.waiting, video.failures.len()), (None, 3));
+    assert!(video.error.is_some() && video.steps.is_done(StepName::Script));
+    assert!(video.messages.iter().all(|message| !message.text.contains("Shall I")), "{:?}", video.messages);
 
     studio.rule("index.html", "I drew a cat.", &format!("echo '{PAGE}' > \"$web/index.html\""));
+    studio.rule("The person just wrote", &json!({"answer": "I will draw the cat."}).to_string(), "");
+    send(&maker, "message", json!({"text": "draw it"})).await;
+    let video = studio.finish(&maker).await;
+    assert_eq!((video.waiting, video.error), (None, None));
+    assert!(video.steps.is_done(StepName::Export), "it only promised to draw: {:?}", video.messages);
+}
+
+#[tokio::test]
+async fn a_video_that_waits_after_a_failed_drawing_goes_on() {
+    let studio = Studio::open();
+    let maker = studio.new_video(|_| ()).await;
+    studio.finish(&maker).await;
+    // version 0.1.1 asked here, and kept waiting whatever the answer was
+    maker.production.change(|video| {
+        super::super::reset(video, &[StepName::Visuals, StepName::Check, StepName::Export]);
+        video.waiting = Some(Waiting::Start);
+    });
     studio.rule("The person just wrote", &json!({"answer": "I will draw the cat."}).to_string(), "");
     send(&maker, "message", json!({"text": "yes"})).await;
     let video = studio.finish(&maker).await;
     assert_eq!((video.waiting, video.error), (None, None));
-    assert!(video.steps.is_done(StepName::Export), "it only promised to draw: {:?}", video.messages);
+    assert!(video.steps.is_done(StepName::Visuals));
 }

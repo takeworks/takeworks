@@ -437,7 +437,9 @@ impl Maker {
         let footage = footage.await?;
         let video = self.video();
         let sources = self.read_sources()?;
-        let prompt = plan_prompt(&video, &sources, &request, &footage, has_video_link, self.app_language());
+        // one question at the very start is fine, after that the person wants to see the video
+        let may_ask = !video.messages.iter().any(|message| message.from_agent.0);
+        let prompt = plan_prompt(&video, &sources, &request, &footage, has_video_link, may_ask, self.app_language());
         // without an answer the usual way is taken
         let answer = self.ask_if_possible(Question::short(120), &prompt).await;
 
@@ -461,12 +463,16 @@ impl Maker {
             video.about_place |= sent.iter().any(|call| call["tool"] == GLOBE);
         });
         if calls.is_empty() {
-            if !question.is_empty() {
+            if may_ask && !question.is_empty() {
                 self.production.change(|video| video.waiting = Some(Waiting::Start));
                 self.say(question);
                 return Ok(());
             }
             if let Some(failure) = video.failures.last() {
+                if failure.starts_with(Tool::Draw.id()) {
+                    // it is drawn again as it was planned, until it failed too often
+                    return Ok(());
+                }
                 return Err(Error::Step(failure.clone()));
             }
         }
@@ -641,6 +647,7 @@ fn plan_prompt(
     request: &str,
     footage: &str,
     has_video_link: bool,
+    may_ask: bool,
     app: takeworks_video::Language,
 ) -> String {
     let templates = video.templates.iter().map(|template| {
@@ -671,6 +678,14 @@ fn plan_prompt(
     if video.music.as_ref().and_then(|music| music.code.as_deref()).is_some() {
         hint += " They already attached their own song as the music for this video.";
     }
+    let (asking, ask) = if may_ask {
+        (
+            "They want to see a video, not to answer questions. Leave \"ask\" empty, except when there is no subject at all, or the video is about their own product, person or event and they told you nothing about it. Then leave \"calls\" empty and ask one short question in \"ask\", in the language of \"say\".",
+            r#", "ask": """#,
+        )
+    } else {
+        ("Never ask them anything and never wait for them: decide yourself and go on.", "")
+    };
     let language = video.talk_language(app).name();
     format!(
         r#"You are an agent that makes videos. You have the tools below and decide YOURSELF which to use. There is no standard pipeline: call only what this request really needs.
@@ -687,13 +702,13 @@ Tools:
 How to think
 - Do they want to see the actual people and pictures of the original video, or a NEW video that retells, explains or illustrates? Read their words closely.{hint}
 - The order in "calls" is the order they run. When you need to see a result before you know the next step, set "view": true and the app asks you again. If the path is clear, leave it out, it is faster.
-- After an ERROR line, take another way; never repeat the same call. If no way is left, leave "calls" empty and ask one question in "ask".
+- After an ERROR line, take another way; never repeat the same call. If no way is left, take the simplest version of the video that still works.
 - No reference, example or source? Think it up yourself: choose the angle, the story and the look, tell them in "say" what you chose, and go on. They can change it afterwards.
 - When a search found nothing, go on without it: use what they wrote and what is commonly known, and leave out numbers, dates, quotes and claims you cannot support.
-- Ask only when the video would have to state facts about their own product, person or event that nobody can look up, or when there is no subject at all.
+- {asking}
 - "music": the mood of the background music the app will write, the one that fits this subject best: {}.
-- "say": one or two plain {language} sentences telling them what you understood and how you will do it. No tool names, no em dashes. "ask" is in the same language.
-JSON: {{"say": "...", "calls": [{{"tool": "...", "input": {{"instructions": ""}}, "view": false}}], "music": "...", "ask": ""}}"#,
+- "say": one or two plain {language} sentences telling them what you understood and how you will do it. No tool names, no em dashes, no questions.
+JSON: {{"say": "...", "calls": [{{"tool": "...", "input": {{"instructions": ""}}, "view": false}}], "music": "..."{ask}}}"#,
         state(video, sources),
         list_moods()
     )

@@ -396,7 +396,6 @@ impl Maker {
         self.production.end_step(step);
         if step == StepName::Script {
             self.name_video();
-            self.ask_about_script();
         }
         if step == StepName::Export {
             self.forget_export_if_changed();
@@ -416,23 +415,6 @@ impl Maker {
         if !is_copy {
             let name = self.desk.productions.unique_title(&name, self.production.id());
             self.production.change(|video| video.name = name);
-        }
-    }
-
-    /// The writer was not sure about something. In the automatic mode nobody is there to answer.
-    fn ask_about_script(&self) {
-        let question = self.production.change(|video| {
-            let question = video.ask.take().filter(|_| video.mode == Mode::Together)?;
-            video.waiting = Some(Waiting::Script);
-            Some(Message {
-                text: question,
-                is_question: Truthy(true),
-                choices: std::mem::take(&mut video.choices),
-                ..Message::default()
-            })
-        });
-        if let Some(question) = question {
-            self.say_message(question);
         }
     }
 

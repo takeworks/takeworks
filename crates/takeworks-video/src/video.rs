@@ -226,10 +226,6 @@ lenient! {
         pub pronunciation: BTreeMap<String, Value>,
         /// Sentences changed last.
         pub changed: Vec<usize>,
-        /// Something the writer wants to ask.
-        pub ask: Option<String>,
-        /// Answers to click.
-        pub choices: Vec<Reply>,
 
         /// Whether there is no voice, only words and music.
         pub silent: bool,

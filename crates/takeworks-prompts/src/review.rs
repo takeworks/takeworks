@@ -6,10 +6,7 @@ use crate::{Studio, footage::seen_files, narration::NO_SOURCES, templates::Kit, 
 
 /// Asks for the answer in the user's language, without touching quoted sentences.
 pub fn report_language(studio: &Studio, video: &Video) -> String {
-    format!(
-        " Write \"reason\", \"ask\" and \"choices\" in {}; copy \"sentence\" word for word.",
-        studio.talk_language(video)
-    )
+    format!(" Write \"reason\" in {}; copy \"sentence\" word for word.", studio.talk_language(video))
 }
 
 fn promo_note(studio: &Studio, video: &Video) -> &'static str {
@@ -57,6 +54,6 @@ Find sentences that add a number, a real person's name, a real event or a resear
 SOURCES
 {sources}
 {seen}
-Find places that are wrong, surer than the source, resting only on a weak source, or where sources disagree and the narration hides it. JSON: {{"script": [{{"sentence": "the exact sentence", "reason": "short reason"}}], "ask": "", "choices": []}}. Empty list if there are none. "ask" is almost always empty: only when sources CONTRADICT each other on the very answer of the video and the narration picks a side without grounds, write one short, easy question for the person, and in "choices" give 2 to 4 answers: [{{"name": "under 8 words", "captions": "one short sentence: which source says so, or how the video would change"}}]. If "ask" is empty, so is "choices".{report}"#
+Find places that are wrong, surer than the source, resting only on a weak source, or where sources disagree and the narration hides it. JSON: {{"script": [{{"sentence": "the exact sentence", "reason": "short reason"}}]}}. Empty list if there are none. When sources contradict each other on the very answer of the video and the narration picks a side without grounds, the reason says which source says what, so that the sentence can tell both.{report}"#
     )
 }

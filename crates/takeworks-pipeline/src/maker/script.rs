@@ -6,7 +6,7 @@ use serde_json::{Map, Value};
 use takeworks_agent::turn::{Event, Inbox};
 use takeworks_prompts as prompts;
 use takeworks_settings::AgentId;
-use takeworks_video::{Doubt, Video, cut_title, replies, split_sentences};
+use takeworks_video::{Doubt, Video, cut_title, split_sentences};
 
 use super::{Maker, Question, plan::SHORTEST_SCRIPT};
 use crate::{
@@ -128,7 +128,7 @@ impl Maker {
         for round in 1..=2 {
             let wrong = checked.get("script").cloned().unwrap_or_default();
             let count = wrong.as_array().map_or(0, Vec::len);
-            if count == 0 || !answer::text(&checked, "ask", 1).is_empty() {
+            if count == 0 {
                 break;
             }
             self.production.step(&format!("Fixing {} that don't match the sources", counted(count, "line")));
@@ -138,11 +138,7 @@ impl Maker {
             self.production.step("Checking the fixed lines");
             checked = self.check_facts(&format!("2-check-{}", round + 2), &sources, &draft.narration).await?;
         }
-        self.production.change(|video| {
-            video.doubts = doubts(&checked);
-            video.ask = Some(answer::text(&checked, "ask", 300)).filter(|ask| !ask.is_empty());
-            video.choices = checked.get("choices").map(replies).unwrap_or_default();
-        });
+        self.production.change(|video| video.doubts = doubts(&checked));
         Ok(())
     }
 
