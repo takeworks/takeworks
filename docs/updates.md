@@ -13,14 +13,36 @@ The code is in `apps/desktop/src/updates.rs`. The interface reads `GET /api/upda
 
 ## Making a release
 
-1. Raise `version` in the root `Cargo.toml`.
-2. Write what changed, in plain words, in a file.
-3. Run `scripts/release.sh notes.md` with the certificate and the notary profile set, see [packaging](packaging.md#signing). It builds, signs, has Apple check it, and creates a draft.
-4. Read the draft on GitHub, then publish it. Users receive it only from that moment.
+1. Raise `version` in the root `Cargo.toml`, and run `cargo check` so `Cargo.lock` follows.
+2. Write what changed, in plain words, in `docs/releases/<version>.md`. People read it in the app, on both GitHub pages and on takeworks.app/changelog.
+3. Get both on `main`, then push the tag:
+
+   ```sh
+   git tag v0.1.2 && git push origin v0.1.2
+   ```
+
+`.github/workflows/release.yml` does the rest: it runs the tests, builds the Mac app and has Apple check it, builds the Windows installer and tries it, signs the updates, and publishes. The installers go to `takeworks-release`, and `takeworks` gets a post that links to them. If any step fails, nothing is published. The download page of takeworks.app reads the newest version by itself.
+
+A tag such as `v0.1.2-try1` does everything except publishing. "Run workflow" on GitHub builds without any key.
+
+### The keys
+
+They are in the `release` environment of the repository, which only opens for tags that start with `v`:
+
+| Secret | What it is |
+|---|---|
+| `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD` | the Developer ID Application certificate with its key, as base64 of a `.p12` file, and the password of that file |
+| `NOTARY_KEY`, `NOTARY_KEY_ID`, `NOTARY_ISSUER` | an App Store Connect API key with the Developer role: the text of the `.p8` file, its ID and the issuer ID |
+| `UPDATE_KEY` | the private update key, see below |
+| `RELEASE_TOKEN` | a fine-grained token that may write the contents of `takeworks-release` and nothing else. It expires, so note the date |
+
+### By hand
+
+`scripts/release.sh` builds the Mac files, `scripts/package.ps1` the Windows installer, and `scripts/publish.sh <folder>` publishes them once the tag is on GitHub.
 
 ## The signing key
 
-The private key is at `~/.tauri/takeworks.key` on the release machine and is never committed. Keep a backup somewhere safe: without it, installed copies can no longer be updated.
+The private key is at `~/.tauri/takeworks.key` on the release machine and in the `release` environment. It is never committed. Keep a backup somewhere safe: without it, installed copies can no longer be updated.
 
 ## Menu bar and notifications
 

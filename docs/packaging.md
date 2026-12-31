@@ -1,6 +1,6 @@
 # Packaging the macOS app
 
-`scripts/release.sh notes.md --no-upload` builds everything and leaves a disk image, an update file and `latest.json` in `$CARGO_TARGET_DIR/release-files/<version>`.
+`scripts/release.sh` builds everything and leaves a disk image, an update file and `latest.json` in `$CARGO_TARGET_DIR/release-files/<version>`.
 
 ## What the app carries
 
@@ -22,12 +22,13 @@
 
 ## Signing
 
-Without `APPLE_SIGNING_IDENTITY` the app is signed for this machine only, and macOS warns people who download it. `--no-upload` allows that, a real release does not. For a release, set both:
+Without `APPLE_SIGNING_IDENTITY` the app is signed for this machine only, and macOS warns people who download it. For a release, set the certificate and one way to sign in at Apple:
 
 | Variable | What it is |
 |---|---|
 | `APPLE_SIGNING_IDENTITY` | the certificate in the keychain, `Developer ID Application: Name (TEAM)` |
 | `NOTARY_PROFILE` | the name given to `xcrun notarytool store-credentials`, which keeps the password in the keychain |
+| `NOTARY_KEY`, `NOTARY_KEY_ID`, `NOTARY_ISSUER` | instead of the profile: the path of an App Store Connect API key, its ID and the issuer ID. GitHub uses this |
 
 `scripts/release.sh` then does this, and stops at the first thing that is wrong:
 

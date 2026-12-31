@@ -26,7 +26,7 @@ $resources = @{ ($stage.Replace('\', '/') + '/') = 'app/' }
 $json = @{ bundle = @{ targets = @('nsis'); createUpdaterArtifacts = $false; resources = $resources; windows = @{ webviewInstallMode = @{ type = 'downloadBootstrapper' }; nsis = @{ installMode = 'currentUser'; installerIcon = 'icons/icon.ico'; installerHooks = 'installer/windows.nsh' } } } } | ConvertTo-Json -Depth 8
 [IO.File]::WriteAllText($settings, $json)
 Push-Location apps\desktop
-cmd /c "bunx @tauri-apps/cli@2 build --config $settings 2>&1"; $code = $LASTEXITCODE
+cmd /c "bunx @tauri-apps/cli@2.13.1 build --config $settings 2>&1"; $code = $LASTEXITCODE
 Pop-Location
 if ($code) { throw 'the installer did not build' }
 Get-ChildItem "$target\release\bundle\nsis\*.exe" | ForEach-Object { "{0} {1:N0} MB" -f $_.FullName, ($_.Length / 1MB) }
