@@ -368,22 +368,27 @@ impl Maker {
             self.say(format!("I changed the music to {name}."));
         }
         let Some(voice) = wish(chosen, "change_voice") else { return Ok(()) };
-        if voice == "free" {
-            self.production.change(|video| {
-                (video.eleven_voice, video.silent) = (None, false);
-                reset(video, &SOUND);
-            });
+        if voice == "off" {
+            self.set_local_narration(None);
+            return Ok(());
+        }
+        self.change_narrator(voice).await
+    }
+
+    /// Vietnamese narration is local even when there is no account to query.
+    pub(super) async fn change_narrator(&self, voice: &str) -> Result<()> {
+        let is_english = self.production.read(|video| video.language().is_english());
+        if voice == "free" && !is_english {
+            self.set_local_narration(Some(voice));
             self.say("I switched back to the free voice on this computer.");
             return Ok(());
         }
-        let is_english = self.production.read(|video| video.language().is_english());
         let voices = self.desk.host.voices(is_english).await.unwrap_or_default();
-        let name = voices.into_iter().find(|other| other.id == voice).map_or_else(|| voice.to_owned(), |v| v.name);
-        if is_free(voice) {
-            self.production.change(|video| {
-                (video.english_voice, video.eleven_voice, video.silent) = (Some(voice.to_owned()), None, false);
-                reset(video, &SOUND);
-            });
+        let Some(name) = voices.into_iter().find(|other| other.id == voice).map(|v| v.name) else {
+            return Err(crate::Error::Refused("This account doesn't have that voice"));
+        };
+        if is_english && is_free(voice) {
+            self.set_local_narration(Some(voice));
             self.say(format!("I switched to {name}, a free voice on this computer."));
             return Ok(());
         }

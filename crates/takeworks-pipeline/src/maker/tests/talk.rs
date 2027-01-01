@@ -284,3 +284,53 @@ async fn interview_only_footage_is_offered_and_accepted() {
     assert!(prompt.contains("#1: S1"));
     assert_eq!(saved_montage(&maker)["shots"][0]["shot_id"], 1);
 }
+
+#[tokio::test]
+async fn vietnamese_narration_without_an_account() {
+    let mut studio = Studio::open();
+    Arc::get_mut(&mut studio.desk).unwrap().host =
+        Arc::new(crate::testing::TestHost { no_account: true, ..Default::default() });
+    let maker = studio.new_video(|_| ()).await;
+    studio.finish(&maker).await;
+    maker.production.change(|v| {
+        v.language = Some("vi".into());
+        v.silent = true;
+    });
+    let asked = studio.rule("The person just wrote", r#"{"answer":"test","change_voice":"free"}"#, "");
+    let message =
+        Message {
+            text: "Bật chế độ có giọng đọc cho video".into(), from_user: Truthy(true), ..Message::default()
+        };
+    maker.answer_message(message).await.unwrap();
+    assert!(fs::read_to_string(asked).unwrap().contains("- change_voice:"));
+    let video = maker.video();
+    assert!(!video.silent && video.eleven_voice.is_none());
+    assert!(!video.steps.is_done(StepName::Voice));
+    assert!(maker.command("narration", &json!({"id":"unknown"})).await.is_err());
+    maker.set_local_narration(None);
+    assert!(maker.video().silent);
+}
+
+#[tokio::test]
+async fn studio_voice_requires_consent_and_respects_language() {
+    let studio = Studio::open();
+    let maker = studio.new_video(|_| ()).await;
+    studio.finish(&maker).await;
+    maker.production.change(|v| {
+        v.language = Some("en".into());
+        v.silent = true;
+    });
+    assert!(maker.command("narration", &json!({"id":"free"})).await.is_err());
+    send(&maker, "narration", json!({"id":"paid"})).await;
+    let video = maker.video();
+    assert!(video.silent);
+    let request = video.request.unwrap();
+    assert_eq!(request.kind, "voice");
+    assert!(maker.command("narration", &json!({"id":"off"})).await.is_err());
+    send(&maker, "request", json!({"code":request.code,"approved":false})).await;
+    assert!(maker.video().silent);
+    maker.change_narrator("kokoro:af_heart").await.unwrap();
+    let video = maker.video();
+    assert!(!video.silent && video.request.is_none());
+    assert_eq!(video.english_voice.as_deref(), Some("kokoro:af_heart"));
+}

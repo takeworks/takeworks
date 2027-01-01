@@ -481,14 +481,17 @@ fn set_up_agent(c: &Gateway, input: Value) -> Reply {
 /// `check` is asked again first.
 pub async fn view_settings(c: &Gateway, check: Option<AgentId>) -> Reply {
     let has_api_key = crate::api_key::is_saved();
+    let custom = crate::api_key::custom_saved();
+    let config = crate::api_key::custom_view();
+    let has_key = |agent| if agent == AgentId::Byok { custom } else { has_api_key };
     if let Some(agent) = check {
-        c.agents.check(agent, has_api_key).await;
+        c.agents.check(agent, has_key(agent)).await;
     }
     let voices = c.voices.clone();
     let checks = tokio::task::spawn_blocking(move || voices.checks()).await;
     // read last: they may have changed while an agent took its time
     let settings = c.settings.read()?;
-    let agents = AgentId::ALL.map(|a| (a, c.agents.known_status(a, has_api_key), c.agents.known_default_model(a)));
+    let agents = AgentId::ALL.map(|a| (a, c.agents.known_status(a, has_key(a)), c.agents.known_default_model(a)));
     let checks = checks.unwrap_or_default();
     let active = active_agent(&settings);
     let ready = agents.iter().any(|(a, status, _)| *a == active && status.signed_in)
@@ -496,6 +499,7 @@ pub async fn view_settings(c: &Gateway, check: Option<AgentId>) -> Reply {
     let agents: Vec<Value> = agents
         .into_iter()
         .map(|(a, status, default_model)| {
+            let default_model = if a==AgentId::Byok {config["model"].as_str().unwrap_or("BYOK").to_owned()} else {default_model};
             let choice = settings.models.get(&a).cloned().unwrap_or_default();
             json!({"id": a, "name": a.name(), "model": choice.model, "effort": choice.effort.map_or(json!(""), |e| json!(e)),
                 "default_model": default_model, "installed": status.installed, "signed_in": status.signed_in, "fix": status.fix,

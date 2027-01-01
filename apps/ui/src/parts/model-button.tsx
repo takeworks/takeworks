@@ -25,9 +25,10 @@ export function ModelButton({ lock }: { lock?: boolean }) {
       ...(isReady.length > 1 ? [{ id: "agent", label: $t`Switch agent`, items: isReady.map((x) => ({ id: "a:" + x.id, label: x.name, icon: <Effect n={x.id} />, kind: "radio" as const, checked: x.id === a.id })) }] : []),
       { id: "cd", label: $t`Open Settings` }] },
   ]
+  if (a.id === "byok") sections.shift()
   const choices = (i: MenuItem) => {
     const v = i.id.slice(2)
-    if (i.id === "cd") go("settings"); else if (i.id.startsWith("m:")) void saveModel(a, ds, v, a.effort); else if (i.id.startsWith("u:")) void saveModel(a, ds, a.model, v); else if (i.id.startsWith("a:") && v !== a.id) void changeAgent(v)
+    if (i.id === "cd") go("settings/agent"); else if (i.id.startsWith("m:")) void saveModel(a, ds, v, a.effort); else if (i.id.startsWith("u:")) void saveModel(a, ds, a.model, v); else if (i.id.startsWith("a:") && v !== a.id) void changeAgent(v)
   }
   const wording = name(a.model || a.default_model), m = a.effort && effort.includes(a.effort) ? EFFORT_NAMES[a.effort] : ""
   return (

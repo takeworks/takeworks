@@ -12,7 +12,7 @@ import { Effect } from "./effect"
 import { ThinkingGlyph, thinkingWords } from "./thinking-glyph"
 import { CellButton } from "./cell-button"
 
-const NAMES: Record<string, string> = { codex: "Codex", claude: "Claude Code", agy: "Antigravity" }
+const NAMES: Record<string, string> = { codex: "Codex", claude: "Claude Code", agy: "Antigravity", grok: "Grok Build", cursor: "Cursor", byok: "BYOK", api: "OpenRouter" }
 
 /** The tasks the agent does. While running, it stays open and keeps only the few most recent tasks; when done, it folds into one line. */
 export function JobList({ started, ended, jobs, name }: { started?: number; ended?: number; jobs: JobTime[]; name?: string }) {

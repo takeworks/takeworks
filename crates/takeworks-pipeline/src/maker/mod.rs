@@ -192,7 +192,7 @@ impl Maker {
             if let Event::Used(usage) = event {
                 self.production.change(|video| {
                     video.tokens += usage.tokens;
-                    if agent == AgentId::Api {
+                    if agent.is_api() {
                         video.cost = rounded(video.cost + usage.dollars, 6);
                     } else if draws {
                         video.session_price += usage.dollars;
@@ -247,7 +247,7 @@ impl Maker {
         let prompt = format!("{ONLY_JSON}{prompt}");
         let mut said = String::new();
         for _ in 0..3 {
-            let free = if self.agent()? == AgentId::Api {
+            let free = if self.agent()?.is_api() {
                 None
             } else {
                 ask_devin(&prompt, effort, &self.desk.crew.search_path).await?

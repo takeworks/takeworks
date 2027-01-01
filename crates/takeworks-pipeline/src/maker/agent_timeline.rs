@@ -92,13 +92,22 @@ impl Maker {
         if tool != TOOL {
             return format!("There is no tool named {tool}. The tool here is {TOOL}.");
         }
-        match self.change_for_agent(&input).await {
+        match self.change_for_agent(&input, false).await {
             Ok(answer) => answer,
             Err(e) => format!("Nothing was changed. {}", e.told()),
         }
     }
 
-    async fn change_for_agent(&self, input: &Value) -> Result<String> {
+    /// External MCP clients share Studio's validation and history, one undo per batch.
+    pub async fn studio_edit(&self, input: &Value) -> Result<String> {
+        let _turn = self.production.command.lock().await;
+        if self.production.is_running() || self.production.read(|v| v.review.is_some() || v.request.is_some()) {
+            return Err(Error::Refused("Finish the current work or review before editing the timeline"));
+        }
+        self.change_for_agent(input, true).await
+    }
+
+    async fn change_for_agent(&self, input: &Value, external: bool) -> Result<String> {
         let change = match Change::deserialize(input) {
             Ok(change) if !change.commands.is_empty() && change.commands.len() <= MOST => change,
             Ok(_) => return Ok(format!("Nothing was changed. Send 1 to {MOST} commands.")),
@@ -163,7 +172,8 @@ impl Maker {
                 }
             }
             let mut place = 0;
-            match maker.change_as_agent(|timeline| apply(timeline, &steps, change.base, &mut place)) {
+            let edit = |timeline: &mut Timeline| apply(timeline, &steps, change.base, &mut place);
+            match if external { maker.change_items(edit) } else { maker.change_as_agent(edit) } {
                 Ok(()) => Ok(Ok(())),
                 Err(Error::Timeline(Refused::Outdated)) => Ok(Err(format!(
                     "Nothing was changed: the timeline is another one since you read it. The person may have moved something, keep what they did. Read {FILE} again and send your commands for its new revision."
@@ -172,7 +182,9 @@ impl Maker {
             }
         })
         .await?;
-        self.tell_timeline().await?;
+        if !external {
+            self.tell_timeline().await?;
+        }
         if let Err(problem) = done {
             return Ok(problem);
         }
@@ -201,11 +213,24 @@ impl Maker {
 
     /// Writes what is on the timeline now, and what could be put there, next to the page.
     pub(super) async fn tell_timeline(&self) -> Result<()> {
+        let Some(told) = self.studio_timeline().await? else { return Ok(()) };
+        let web = self.production.web();
+        busy(move |_| {
+            fs::create_dir_all(&web)?;
+            let draft = web.join(format!("{FILE}.part"));
+            write_json(&draft, &told)?;
+            Ok(fs::rename(draft, web.join(FILE))?)
+        })
+        .await
+    }
+
+    /// Current timeline with absolute frame positions and the assets available to Studio.
+    pub async fn studio_timeline(&self) -> Result<Option<Value>> {
         let maker = self.clone();
         busy(move |_| {
             let video = maker.video();
             let drawn = maker.drawn_timeline();
-            let Some(timeline) = drawn.as_ref().or(video.timeline.known()) else { return Ok(()) };
+            let Some(timeline) = drawn.as_ref().or(video.timeline.known()) else { return Ok(None) };
             let library = &maker.desk.library;
             let files = library.footage_for(place(&video))?;
             let files: Vec<Value> = files
@@ -238,12 +263,7 @@ impl Maker {
             if let Some(words) = maker.words_for_agent(timeline) {
                 told["words"] = words;
             }
-            let web = maker.production.web();
-            fs::create_dir_all(&web)?;
-            // never half a file: the agent may be reading it
-            let draft = web.join(format!("{FILE}.part"));
-            write_json(&draft, &told)?;
-            Ok(fs::rename(draft, web.join(FILE))?)
+            Ok(Some(told))
         })
         .await
     }

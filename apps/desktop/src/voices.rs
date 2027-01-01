@@ -81,6 +81,29 @@ impl Voices {
         Ok(voices)
     }
 
+    /// Keep local voices available when the account is absent or offline.
+    pub async fn narrators(&self, english: bool) -> Value {
+        let installed = self.narrator.packs.has(if english { Item::English } else { Item::Vietnamese });
+        let mut voices = if english {
+            json!(free_voices())
+        } else {
+            json!([{"id":"free","machine":true,"name":LocalVoice::narrator().name}])
+        };
+        let mut result = json!({"installed":installed});
+        if let Some(key) = self.key() {
+            match self.narrator.eleven.voices(&key).await {
+                Ok(paid) => {
+                    if let Some(local) = voices.as_array_mut() {
+                        local.extend(paid.into_iter().map(|v| json!(v)));
+                    }
+                }
+                Err(_) => result["account_unavailable"] = json!(true),
+            }
+        }
+        result["voices"] = voices;
+        result
+    }
+
     /// Voices the user can pick, as id and name.
     pub async fn names(&self) -> Result<BTreeMap<String, String>, Refusal> {
         Ok(self.list(true).await?.into_iter().map(|voice| (voice.id, voice.name)).collect())

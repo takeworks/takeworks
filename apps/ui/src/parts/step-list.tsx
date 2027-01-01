@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref 
 import { clock, serverText, mmss, decimal, domain } from "@/lib/format"
 import { appear, drawTick } from "@/lib/motion"
 import { waveform } from "@/lib/playback-clock"
-import { toggleOpen, work, useStore } from "@/lib/store"
+import { go, toggleOpen, work, useStore } from "@/lib/store"
 import type { Step, ToolCall, StepName, Video } from "@/lib/types"
 import { Icon } from "./icon"
 import { List, ElapsedTime, Gap } from "./common"
@@ -45,11 +45,18 @@ export function KeepUsing({ p }: { p: Video }) {
 }
 
 const hasSources = (p: Video) => !!p.sources?.length && p.script.length > 0
+function NarrationAction({ p }: { p: Video }) {
+  const installed = useStore((s) => s.settings?.checks.find((item) => item.id === "vietnamese")?.installed)
+  if (p.running || p.waiting || p.request || p.review || p.by_hand || p.voice_swapped || p.is_cut || p.is_beat || p.language === "en" || p.steps.script.st !== "done") return null
+  if (p.silent && installed === false) return <button type="button" className="sub sm" onClick={() => go("settings/voice/vi")}>{$t`Set up Vietnamese voice`}</button>
+  return <button type="button" className="sub sm" onClick={() => void work("narration", { id: p.silent ? "free" : "off" })}>{p.silent ? $t`Enable free Vietnamese narration` : $t`Turn off narration`}</button>
+}
+
 function than(p: Video, k: StepName): ReactNode {
   if (k === "sources") return <SourceTag p={p} />
   if (k === "script") return <>{!!p.doubts?.length && <Saved L={p.doubts.map((x) => `“${x.sentence}”: ${x.reason.replace(/\s*\[\d+\](?:\s*[-–,]?\s*\[\d+\])*/g, "")}`)} />}{hasSources(p) && <SourceList p={p} />}</>
   if (k === "voice") return p.recorded ? <p className="dim">{$t`From ${mmss(p.source_duration ?? 0)} down to ${mmss(p.duration)}. It is still your own voice.`}</p>
-    : p.recheck?.length ? <Saved L={p.recheck.map((i) => $t`Listen again to line ${i + 1}: “${p.sentences?.[i]?.text ?? ""}”`)} /> : <p className="dim">{p.silent ? $t`No narration, only text and music.` : $t`Listened back. Every line is clear.`}</p>
+    : p.recheck?.length ? <Saved L={p.recheck.map((i) => $t`Listen again to line ${i + 1}: “${p.sentences?.[i]?.text ?? ""}”`)} /> : <><p className="dim">{p.silent ? $t`No narration, only text and music.` : $t`Listened back. Every line is clear.`}</p><NarrationAction p={p} /></>
   if (k === "check") return p.remaining_issues?.length ? <Saved L={p.remaining_issues.map(serverText)} /> : <p className="dim">{$t`No stray numbers, cut-off text, covered text or empty gaps.`}</p>
   if (k === "export" && p.mp4) return <>
     {!!p.mp4.warnings?.length && <Saved L={p.mp4.warnings.map((s) => $t`Picture: ` + s)} />}

@@ -26,7 +26,7 @@ impl Shell {
     /// The shell that `agent` uses on this computer.
     pub fn of(agent: &str) -> Self {
         // the app itself starts the program for an agent with an API key, so no shell is involved
-        if cfg!(windows) && !matches!(agent, "claude" | "api") { Self::Windows } else { Self::Unix }
+        if cfg!(windows) && !matches!(agent, "claude" | "api" | "byok") { Self::Windows } else { Self::Unix }
     }
 
     /// How the agent starts the program.

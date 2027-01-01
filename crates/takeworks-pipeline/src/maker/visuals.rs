@@ -54,7 +54,7 @@ fn says(activity: Activity) -> &'static str {
 /// What agents other than Claude have to know about their tools.
 pub(super) fn tool_rules(agent: AgentId, program: &str) -> String {
     let files = match agent {
-        AgentId::Api => format!(
+        AgentId::Api | AgentId::Byok => format!(
             "Use list_files, read_file, search, write_file and edit_file for files; open see-1.jpg and see-2.jpg with read_file; run commands with run: only {program} works."
         ),
         AgentId::Agy => format!(
@@ -342,7 +342,7 @@ pub(super) fn usual_effort(agent: AgentId) -> &'static str {
     match agent {
         AgentId::Agy => "high",
         AgentId::Codex => "medium",
-        AgentId::Claude | AgentId::Api => "",
+        AgentId::Claude | AgentId::Grok | AgentId::Cursor | AgentId::Api | AgentId::Byok => "",
     }
 }
 

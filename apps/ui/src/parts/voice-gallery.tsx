@@ -1,8 +1,9 @@
 // Voices as cards: press play to hear one, press the card to use it
 import { useMemo, useState } from "react"
 import { englishOnly, useVoices, useSample, voiceBars, chooseVoice } from "@/lib/voices"
-import type { EnglishVoice } from "@/lib/types"
+import type { EnglishVoice, Settings } from "@/lib/types"
 import { $t, voiceNote } from "@/lib/i18n"
+import { ItemList, SettingRow, type useMachineCheck } from "./setup"
 import { Icon } from "./icon"
 
 export function VoiceBars({ id, count = 28, part = 0 }: { id: string; count?: number; part?: number }) {
@@ -42,4 +43,22 @@ export function VoiceGallery({ current }: { current: string }) {
     {groups.filter(([, L]) => L.length).map(([name, L]) => <div key={name} className="voice-group"><h3>{name}</h3><ul className="voice-grid">{L.map((v) =>
       <VoiceCard key={v.id} v={v} chosen={v.id === current} playing={sample.playing === v.id} part={sample.part} play={() => sample.toggle(v)} choose={() => { if (v.id !== current) void chooseVoice(v.id) }} />)}</ul></div>)}
   </>
+}
+
+export const vietnameseNarrator = { id: "free", name: "Thiện Minh" }
+export const hasVietnameseVoice = (c: Settings) => c.checks.some((m) => m.id === "vietnamese" && m.installed)
+
+type PackProps = { c: Settings; vietnamese: boolean } & Pick<ReturnType<typeof useMachineCheck>, "install" | "runInstall">
+
+/** Installation and voice choice are separate. A Vietnamese pack has one built-in narrator. */
+export function VoicePack({ c, vietnamese, install, runInstall }: PackProps) {
+  const pack = c.checks.find((m) => m.id === (vietnamese ? "vietnamese" : "english"))
+  if (!pack) return <p role="status" className="dim">{$t`Checking this computer`}</p>
+  return <div className="settingsBlock_ voicePack">
+    {pack.installed ? <SettingRow head={<Icon n="mic" />}
+      name={vietnamese ? vietnameseNarrator.name : $t`English voices`}
+      captions={vietnamese ? $t`Free on this computer. Used automatically for Vietnamese videos unless the project specifies another voice.` : $t`Play a sample, then select a voice for new English videos.`}
+      hand={<span role="status" className="packReady"><Icon n="tick" />{$t`Ready`}</span>} />
+      : <ItemList ds={[pack]} install={install} work={runInstall} />}
+  </div>
 }

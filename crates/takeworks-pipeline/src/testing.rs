@@ -22,6 +22,7 @@ use crate::{Camera, Crew, Desk, Events, Host, Places, Productions, Tool};
 #[derive(Debug, Default)]
 pub struct TestHost {
     /// What tools were asked for.
+    pub no_account: bool,
     pub calls: Mutex<Vec<(String, Value)>>,
 }
 
@@ -36,6 +37,9 @@ impl Host for TestHost {
     }
 
     fn voices(&self, is_english: bool) -> BoxFuture<'_, Result<Vec<Voice>, String>> {
+        if self.no_account {
+            return Box::pin(async { Err("Add an ElevenLabs key first".into()) });
+        }
         let voice = |id: &str, name: &str| Voice {
             id: id.into(),
             name: name.into(),

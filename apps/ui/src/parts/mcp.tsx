@@ -25,8 +25,13 @@ export function McpSection() {
     <section>
       <h2>{$t`Let other apps use TakeWorks`}</h2>
       <div className="settingsBlock_">
-        <SettingRow name={$t`MCP server`} captions={$t`Claude, Codex and other apps on this computer can ask TakeWorks to make videos`} hand={<Toggle enabled={d.exposed} name={$t`MCP server`} change={(b) => void edit({ exposed: b })} />}>
-          {d.exposed && <div className="mcpL_"><Command s={`claude mcp add --transport http takeworks ${origin}`} /><Command s={`codex mcp add takeworks --url ${origin}`} /></div>}
+        <SettingRow name={$t`MCP server`} captions={$t`Connect Claude Code, Codex, Grok Build or Cursor on this computer to edit videos in TakeWorks.`} hand={<Toggle enabled={d.exposed} name={$t`MCP server`} change={(b) => void edit({ exposed: b })} />}>
+          {d.exposed && <div className="mcpL_">
+            <Command label="Claude Code CLI" s={`claude mcp add --transport http takeworks ${origin}`} />
+            <Command label="Codex CLI" s={`codex mcp add takeworks --url ${origin}`} />
+            <Command label="Grok Build CLI" s={`grok mcp add --transport http takeworks ${origin}`} />
+            <Command label="Cursor · .cursor/mcp.json" s={JSON.stringify({ mcpServers: { takeworks: { url: origin } } })} />
+          </div>}
         </SettingRow>
       </div>
       {d.exposed && <small className="footNote_">{$t`Anything that uses credits still needs your approval in the app.`}</small>}

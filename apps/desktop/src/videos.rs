@@ -449,6 +449,19 @@ async fn command(c: &Gateway, id: &str, name: &str, request: Request) -> Reply {
     let input = read_input(request).await?;
     match name {
         "aspect" => return Ok(maker.change_frame(input["aspect"].as_str().unwrap_or_default()).await?.view()),
+        "studio_timeline" => return maker.studio_timeline().await?.ok_or_else(|| refuse("No timeline")),
+        "studio_edit" => {
+            let result = maker.studio_edit(&input).await?;
+            if result.starts_with("Nothing was changed") {
+                return Err(refuse(result));
+            }
+            return Ok(json!(result));
+        }
+        "studio_frame" => {
+            use base64::{Engine as _, engine::general_purpose::STANDARD};
+            let at = input["frame"].as_u64().and_then(|n| u32::try_from(n).ok()).ok_or_else(bad_request)?;
+            return Ok(json!(STANDARD.encode(maker.studio_frame(at).await?)));
+        }
         "light" => return Ok(maker.light_copies()),
         "open_video" => system::open_file(&maker.file_to_open()?),
         "reveal_video" => system::reveal(&maker.file_to_open()?),

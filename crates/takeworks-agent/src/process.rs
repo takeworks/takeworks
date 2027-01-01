@@ -25,12 +25,20 @@ pub fn hide_window(_command: &mut Command) {
 pub(crate) fn find(name: &str, search_path: &str) -> Option<PathBuf> {
     let endings: &[&str] = if cfg!(windows) { &[".exe", ".cmd"] } else { &[""] };
     let folders: Vec<PathBuf> = std::env::split_paths(search_path).collect();
-    folders.iter().flat_map(|f| endings.iter().map(move |e| f.join(format!("{name}{e}")))).find(|f| f.is_file())
+    let file =
+        folders.iter().flat_map(|f| endings.iter().map(move |e| f.join(format!("{name}{e}")))).find(|f| f.is_file());
+    if name != "cursor-agent" || file.is_some() {
+        return file;
+    }
+    // Both Cursor and Grok ship "agent". Only follow an alias installed under Cursor's own bin tree.
+    let alias = find("agent", search_path)?;
+    let target = alias.canonicalize().ok()?;
+    target.components().any(|part| part.as_os_str() == ".cursor" || part.as_os_str() == "cursor-agent").then_some(alias)
 }
 
 /// A program looked up in `search_path`, which it also gets as its own.
 pub fn command(name: &str, search_path: &str) -> Command {
-    let program = if cfg!(windows) { find(name, search_path) } else { None };
+    let program = if cfg!(windows) || name == "cursor-agent" { find(name, search_path) } else { None };
     let mut command = Command::new(program.unwrap_or_else(|| name.into()));
     command.env("PATH", search_path);
     hide_window(&mut command);

@@ -59,6 +59,8 @@ pub(crate) fn usual(agent: AgentId) -> &'static str {
         AgentId::Codex => "gpt-6.3-astra",
         AgentId::Claude => "opus",
         AgentId::Agy => "gemini-4-neon",
+        AgentId::Grok | AgentId::Cursor => "auto",
+        AgentId::Byok => "BYOK",
         AgentId::Api => "balanced",
     }
 }

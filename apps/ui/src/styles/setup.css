@@ -69,3 +69,24 @@
 .agent-setup-spin{width:16px;height:16px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--fg);animation:agent-spin .8s linear infinite}@keyframes agent-spin{to{transform:rotate(1turn)}}
 .agent-setup-page{color:var(--mfg);font-size:13px}.agent-setup-page a{color:var(--fg);text-decoration:underline;text-underline-offset:3px}
 @media(prefers-reduced-motion:reduce){.agent-setup-spin{animation-duration:2.4s}}
+
+.voiceLanguages{display:flex;margin-bottom:14px}
+.voicePack .hg_>.ic{width:22px;height:22px;flex:none}
+.packReady{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:500;white-space:nowrap}
+.packReady .ic{width:15px;height:15px;stroke-width:2.4}
+.voicePack+.voice-grid{margin-top:14px}
+.voice-grid button:focus-visible,.voiceLanguages button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+@media(prefers-reduced-motion:no-preference){.voice-play{transition:scale 120ms ease-out}.voice-play:active:not(:disabled){scale:.97}}
+@media(forced-colors:active){.voice-card[data-chosen]{outline:2px solid Highlight}}
+@media(max-width:480px){.welcome .voice-grid{grid-template-columns:1fr}}
+
+.byokForm{display:grid;gap:12px;min-width:0}
+.byokForm label{display:grid;gap:5px;font-size:13px;font-weight:500}
+.byokForm input{width:100%;min-width:0;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--raised);color:var(--fg)}
+.byokForm small,.kd_ span,.agent-card small{overflow-wrap:anywhere}
+.byokForm>div{display:flex;justify-content:flex-end;gap:8px}
+.byokForm input:focus-visible,.agent-card:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+
+.agent-card[data-agent="byok"]{grid-column:1/-1}
+.byokForm small{font-size:13px;line-height:1.5;color:var(--mfg)}
+.agent-setup code{user-select:text;font-size:13px}

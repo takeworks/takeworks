@@ -1,4 +1,4 @@
-//! The app's agent for users with an API key: calls the model, runs tools, adds up the cost, stops before the cap.
+//! Chat Completions agent. OpenRouter prices support the per-video cap. Custom endpoints manage their own limits.
 //! Runs as a subcommand (`takeworks --agent-api`): work comes in as JSON on stdin, each output line is a JSON event.
 use crate::api_key;
 use serde::Deserialize;
@@ -19,6 +19,8 @@ const RUNNABLE: [&str; 4] = ["photo", "run", "wait", "call"];
 
 #[derive(Deserialize)]
 struct Job {
+    #[serde(default)]
+    byok: bool,
     prompt: String,
     model: String,
     #[serde(default)]
@@ -100,17 +102,28 @@ fn tools(v: &Job) -> Vec<Value> {
         ));
         t.push(tool("run", "Run one of the allowed commands: `./tw photo <seconds,seconds>`, `./tw run <tool> '<JSON>'`, `./tw wait` or `./tw call <server> <tool> '<JSON>'`. Nothing else runs.", json!({"command": {"type": "string"}}), &["command"]));
     }
-    if v.web {
+    if v.web && !v.byok {
         t.push(json!({"type": "openrouter:web_search", "parameters": {"max_total_results": 15}}));
     }
     t
 }
 
-async fn run_job(v: Job) -> Result<(), String> {
-    if !(v.input_price >= 0.0 && v.output_price > 0.0 && v.budget.is_finite()) {
+async fn run_job(mut v: Job) -> Result<(), String> {
+    if !v.byok && !(v.input_price >= 0.0 && v.output_price > 0.0 && v.budget.is_finite()) {
         return Err("This model has no known price, so TakeWorks won't run it. Pick another in Settings".into());
     }
-    let (key, client) = (api_key::load()?, api_key::client()?);
+    let client = api_key::client()?;
+    let (base, key) = if v.byok {
+        let custom = api_key::custom_load()?;
+        v.model = custom.model;
+        if let Some(path) = &mut v.memory {
+            path.set_extension(format!("{}.json", custom.generation));
+        }
+        (custom.base_url, custom.key)
+    } else {
+        (api_key::base_url(), api_key::load()?)
+    };
+
     let mut messages: Vec<Value> = v
         .memory
         .as_ref()
@@ -127,7 +140,7 @@ async fn run_job(v: Job) -> Result<(), String> {
         let input = estimate(&messages);
         let count = (cached as f64).min(input);
         let budget = v.budget - spent - (input - count) * v.input_price * 1.25 - count * v.input_price * 0.1;
-        let output = (budget / v.output_price).floor().min(MAX_OUTPUT);
+        let output = if v.byok { MAX_OUTPUT } else { (budget / v.output_price).floor().min(MAX_OUTPUT) };
         if output < 1500.0 {
             save(&v, &messages);
             return Err("TRAN".into());
@@ -136,16 +149,18 @@ async fn run_job(v: Job) -> Result<(), String> {
         if !tools.is_empty() {
             body["tools"] = json!(tools);
         }
-        if !v.effort.is_empty() {
+        if v.byok {
+            body.as_object_mut().unwrap().remove("max_tokens");
+        } else if !v.effort.is_empty() {
             body["reasoning"] = json!({"effort": v.effort});
         }
-        if !v.code.is_empty() {
+        if !v.byok && !v.code.is_empty() {
             body["session_id"] = json!(v.code);
         }
-        if v.model.starts_with("anthropic/") {
+        if !v.byok && v.model.starts_with("anthropic/") {
             body["cache_control"] = json!({"type": "ephemeral"});
         }
-        let k = call(&client, &key, &body).await?;
+        let k = call(&client, &base, &key, &body).await?;
         spent += k.cost;
         cached = k.input;
         emit(json!({"t": "cost", "usd": k.cost, "input": k.input, "cached": k.count, "output": k.output}));
@@ -317,10 +332,10 @@ enum Failure {
     Retry(String, u64),
 }
 
-async fn call(client: &reqwest::Client, key: &str, body: &Value) -> Result<Reply, String> {
+async fn call(client: &reqwest::Client, base: &str, key: &str, body: &Value) -> Result<Reply, String> {
     let mut last = String::new();
     for attempt in 0..4_u32 {
-        match call_once(client, key, body).await {
+        match call_once(client, base, key, body).await {
             Ok(k) => return Ok(k),
             Err(Failure::Fatal(e)) => return Err(e),
             Err(Failure::Retry(e, wait)) => {
@@ -335,10 +350,11 @@ async fn call(client: &reqwest::Client, key: &str, body: &Value) -> Result<Reply
     Err(last)
 }
 
-async fn call_once(client: &reqwest::Client, key: &str, body: &Value) -> Result<Reply, Failure> {
-    let dropped = || Failure::Retry("Lost the connection to OpenRouter. Check your network, then retry".into(), 0);
+async fn call_once(client: &reqwest::Client, base: &str, key: &str, body: &Value) -> Result<Reply, Failure> {
+    let dropped =
+        || Failure::Retry("Lost the connection to the API provider. Check your network, then retry".into(), 0);
     let request = client
-        .post(format!("{}/chat/completions", api_key::base_url()))
+        .post(format!("{base}/chat/completions"))
         .bearer_auth(key)
         .header("Content-Type", "application/json")
         .header("X-Title", "TakeWorks")
@@ -351,7 +367,7 @@ async fn call_once(client: &reqwest::Client, key: &str, body: &Value) -> Result<
         let wait =
             r.headers().get("retry-after").and_then(|h| h.to_str().ok()).and_then(|s| s.parse().ok()).unwrap_or(0);
         let b = r.bytes().await.unwrap_or_default();
-        return Err(api_error(code, &serde_json::from_slice::<Value>(&b).unwrap_or(Value::Null)["error"], wait));
+        return Err(api_error(code, &serde_json::from_slice::<Value>(&b).unwrap_or(Value::Null)["error"], wait, key));
     }
     let (mut k, mut done, mut count) = (Reply::default(), false, Vec::<u8>::new());
     while let Some(c) = tokio::time::timeout(Duration::from_secs(180), r.chunk())
@@ -370,7 +386,7 @@ async fn call_once(client: &reqwest::Client, key: &str, body: &Value) -> Result<
             }
             let Ok(x) = serde_json::from_str::<Value>(d) else { continue };
             if x["error"].is_object() {
-                return Err(api_error(x["error"]["code"].as_u64().unwrap_or(502) as u16, &x["error"], 0));
+                return Err(api_error(x["error"]["code"].as_u64().unwrap_or(502) as u16, &x["error"], 0, key));
             }
             k.receive(&x);
         }
@@ -384,16 +400,16 @@ async fn call_once(client: &reqwest::Client, key: &str, body: &Value) -> Result<
     Ok(k)
 }
 
-fn api_error(code: u16, e: &Value, wait: u64) -> Failure {
-    let text: String = e["message"].as_str().unwrap_or("").chars().take(200).collect();
+fn api_error(code: u16, e: &Value, wait: u64, key: &str) -> Failure {
+    let text: String = e["message"].as_str().unwrap_or("").replace(key, "[redacted]").chars().take(200).collect();
     match code {
-        401 => Failure::Fatal("OpenRouter no longer accepts this key. Open Settings and add it again".into()),
-        402 => Failure::Fatal("Your OpenRouter account is out of credit. Top up, then retry".into()),
-        403 => Failure::Fatal(format!("OpenRouter refused this request: {text}")),
+        401 => Failure::Fatal("The provider no longer accepts this key. Open Settings and add it again".into()),
+        402 => Failure::Fatal("Your API account is out of credit. Top up, then retry".into()),
+        403 => Failure::Fatal(format!("The provider refused this request: {text}")),
         408 | 429 | 500..=599 => {
             Failure::Retry(format!("The model is overloaded ({code}). Wait a few minutes, then retry"), wait)
         }
-        _ => Failure::Fatal(format!("OpenRouter error {code}: {text}")),
+        _ => Failure::Fatal(format!("API error {code}: {text}")),
     }
 }
 
@@ -609,6 +625,29 @@ fn b64(b: &[u8]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn compatible_endpoint_streams_text_and_tools() {
+        use axum::{Json, Router, http::HeaderMap, routing::post};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}/v1", listener.local_addr().unwrap());
+        let app=Router::new().route("/v1/chat/completions",post(|headers:HeaderMap,Json(body):Json<Value>|async move{
+            assert_eq!(headers["authorization"],"Bearer fake-local");
+            assert_eq!(body["model"],"local-model");
+            let delta=json!({"choices":[{"delta":{"content":"OK","tool_calls":[{"index":0,"id":"t1","type":"function","function":{"name":"list_files","arguments":"{}"}}]},"finish_reason":"tool_calls"}]});
+            format!("data: {delta}\n\ndata: [DONE]\n\n")
+        }));
+        let task = tokio::spawn(async move {
+            axum::serve(listener, app).await.unwrap();
+        });
+        let response =
+            call(&api_key::client().unwrap(), &base, "fake-local", &json!({"model":"local-model","stream":true}))
+                .await
+                .unwrap();
+        assert_eq!(response.text, "OK");
+        assert_eq!(response.tool[0]["function"]["name"], "list_files");
+        task.abort();
+    }
 
     #[test]
     fn stays_inside_the_folder() {

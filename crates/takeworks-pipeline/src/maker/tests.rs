@@ -1335,3 +1335,23 @@ async fn scenes_without_captions_of_their_own_get_the_words_they_say() {
     send(&maker, "timeline", json!({"do": "make_captions", "again": true})).await;
     assert!(captioned(&maker).await.contains("captions of their own"));
 }
+
+#[tokio::test]
+async fn studio_mcp_reads_edits_and_previews_frames() {
+    let studio = Studio::open();
+    let red = footage(&studio, "red.mp4", "-f lavfi -i color=red:s=64x64:r=30:d=2");
+    let maker = studio.desk.create_by_hand(ByHand::default()).await.unwrap();
+    send(&maker, "timeline", json!({"do":"use","footage":red})).await;
+    copied(&maker).await;
+    let before = maker.studio_timeline().await.unwrap().unwrap();
+    let edit = json!({"base":before["revision"],"commands":[{"do":"split","id":"i2","at":30}]});
+    assert!(maker.studio_edit(&edit).await.unwrap().starts_with("Done"));
+    assert!(maker.studio_edit(&edit).await.unwrap().contains("Nothing was changed"));
+    assert_eq!(maker.studio_timeline().await.unwrap().unwrap()["items"].as_array().unwrap().len(), 2);
+    assert!(maker.studio_frame(30).await.unwrap().starts_with(&[0xff, 0xd8]));
+    assert!(maker.studio_frame(60).await.is_err());
+    for (command, count) in [("undo", 1), ("redo", 2)] {
+        send(&maker, "timeline", json!({"do":command})).await;
+        assert_eq!(maker.video().timeline.known().unwrap().items.len(), count);
+    }
+}

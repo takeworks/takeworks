@@ -11,7 +11,7 @@ use super::{
 pub(super) fn job(task: &Task, session: Option<&str>, prompt: &str, spent: f64) -> Value {
     let memory = task.folder.as_ref().and(task.logs.as_ref()).zip(session);
     json!({
-        "prompt": prompt, "model": task.model, "effort": task.effort, "dir": task.folder, "web": task.may_search,
+        "byok": task.agent == takeworks_settings::AgentId::Byok, "prompt": prompt, "model": task.model, "effort": task.effort, "dir": task.folder, "web": task.may_search,
         "memory": memory.map(|(logs, session)| logs.join(format!("{session}.json"))),
         "budget": task.price.limit - task.price.used - spent, "input_price": task.price.input, "output_price": task.price.output,
         "code": session.unwrap_or_default(),

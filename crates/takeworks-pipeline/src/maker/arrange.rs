@@ -97,17 +97,46 @@ impl Maker {
         .await
     }
 
+    /// Render an isolated JPEG without overwriting the agent's contact sheets.
+    pub async fn studio_frame(&self, at: u32) -> Result<Vec<u8>> {
+        let _turn = self.production.command.lock().await;
+        if self.production.is_running() {
+            return Err(crate::Error::Refused("Wait for the current job to finish"));
+        }
+        let timeline = self.current_timeline().ok_or(crate::Error::Refused("No timeline"))?;
+        if at >= timeline.frames() {
+            return Err(crate::Error::Refused("Frame outside the timeline"));
+        }
+        if timeline.media.iter().any(|media| media.is_scene()) {
+            self.prepare_page_film().await?;
+        }
+        let folder = tempfile::tempdir()?;
+        let photos = self.render_photos(&[f64::from(at) / f64::from(FPS)], folder.path().to_owned(), timeline).await?;
+        let file = photos.first().ok_or(crate::Error::Refused("No ready clip at that frame"))?;
+        Ok(fs::read(file)?)
+    }
+
     /// Pictures of what the timeline shows at these seconds.
     pub(super) async fn photograph_timeline(&self, moments: &[f64]) -> Result<Vec<PathBuf>> {
+        let Some(timeline) = self.current_timeline() else { return Ok(Vec::new()) };
+        self.render_photos(moments, self.production.folder().join("shots/timeline"), timeline).await
+    }
+
+    async fn render_photos(
+        &self,
+        moments: &[f64],
+        target: PathBuf,
+        timeline: takeworks_timeline::Timeline,
+    ) -> Result<Vec<PathBuf>> {
         let (maker, moments) = (self.clone(), moments.to_vec());
         busy(move |stop| {
             let folder = maker.production.folder();
             let video = maker.video();
-            let Some(timeline) = video.timeline.known() else { return Ok(Vec::new()) };
+            let timeline = &timeline;
             let placed = timeline.placed();
             let frame = video.frame();
             let size = Size { width: frame.width, height: frame.height };
-            let target = folder.join("shots/timeline");
+
             fs::create_dir_all(&target)?;
             let mut photos = Vec::new();
             for (i, moment) in moments.into_iter().enumerate() {

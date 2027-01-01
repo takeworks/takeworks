@@ -67,7 +67,7 @@ A skill teaches the agent one thing: a way of telling, a visual style, a caption
 
 ### And also
 
-- **Your own agent.** Codex, Claude Code or Antigravity with the subscription you already have, or an OpenRouter key with a spending limit per video.
+- **Your own agent.** Use a signed-in CLI, OpenRouter with a per-video spending limit, or [your own Chat Completions endpoint](docs/agents.md).
 - **Free voices.** English and Vietnamese voices that run on your computer. ElevenLabs works too, with your key.
 - **Screen recording.** Record a window or the whole screen and edit it on the same timeline. macOS 14 or later.
 - **Your own voice.** Drop in a recording, and the video is built around it. Recordings are heard as Vietnamese for now.
@@ -77,7 +77,7 @@ A skill teaches the agent one thing: a way of telling, a visual style, a caption
 - **Any shape.** 9:16, 16:9, 1:1, 4:5, 3:4 and 4:3. Make another shape of a finished video in one step.
 - **Projects** keep a style, a voice and footage for one channel or client.
 - **Export** as MP4, or as a package for Premiere, Final Cut and CapCut.
-- **MCP.** Plug in your own tools, such as a search service or something that runs on your machine.
+- **MCP.** Plug in your own tools or [control Studio from an MCP client](docs/studio-mcp.md) on your computer.
 
 ![A library of videos made with TakeWorks](docs/images/library.webp)
 
@@ -86,7 +86,7 @@ A skill teaches the agent one thing: a way of telling, a visual style, a caption
 | | |
 |---|---|
 | **Computer** | A Mac with an Apple chip and macOS 13.4 or later, or 64-bit Windows |
-| **An agent** | Codex, Claude Code or Antigravity, signed in, or an OpenRouter key. Not needed to edit by hand |
+| **An agent** | Codex CLI, Claude Code CLI, Antigravity CLI, Grok Build CLI, Cursor CLI, OpenRouter or a compatible API key. Optional for manual editing |
 | **Disk space** | 1.6 GB for the model that checks the speech, 348 MB for the English voice, 550 MB for the Vietnamese one. You download them from the app, once |
 
 On a computer without a fast graphics chip, checking the Vietnamese voice is slow: several minutes for a short video.

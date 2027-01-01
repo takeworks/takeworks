@@ -81,7 +81,16 @@ impl Agents {
             return known;
         }
         let id = models::usual(agent).to_owned();
-        vec![Model { name: id.clone(), id, effort: Effort::ALL[..4].to_vec(), ..Default::default() }]
+        vec![Model {
+            name: id.clone(),
+            id,
+            effort: if matches!(agent, AgentId::Cursor | AgentId::Grok | AgentId::Byok) {
+                vec![]
+            } else {
+                Effort::ALL[..4].to_vec()
+            },
+            ..Default::default()
+        }]
     }
 
     /// The list the agent gave last, also before the app was closed. Empty when it never did. Asks nobody.
@@ -101,9 +110,9 @@ impl Agents {
 
     /// Whether the agent is installed, and whether it was signed in when last asked. Starts no program.
     pub fn known_status(&self, agent: AgentId, has_key: bool) -> Status {
-        let installed = agent == AgentId::Api || self.programs.has(agent.id());
+        let installed = agent.is_api() || self.programs.has(agent.program());
         let known = match agent {
-            AgentId::Api => Some(has_key),
+            AgentId::Api | AgentId::Byok => Some(has_key),
             _ => self.signed_in.lock().unwrap_or_else(PoisonError::into_inner).get(&agent).copied(),
         };
         Status {
@@ -118,9 +127,9 @@ impl Agents {
     /// answers from then on, also after a restart.
     pub async fn check(&self, agent: AgentId, has_key: bool) {
         match agent {
-            AgentId::Api if !has_key => {} // the list is large, and of no use without a key
+            AgentId::Api | AgentId::Byok if !has_key => {} // the list is large, and of no use without a key
             // its list is also the answer to whether it is signed in
-            AgentId::Agy => {
+            AgentId::Agy | AgentId::Grok => {
                 self.status(agent, has_key).await;
             }
             _ => {
@@ -131,15 +140,17 @@ impl Agents {
 
     /// Whether the agent is installed and signed in. `has_key` says whether an API key is saved.
     pub async fn status(&self, agent: AgentId, has_key: bool) -> Status {
-        let installed = agent == AgentId::Api || self.programs.has(agent.id());
+        let installed = agent.is_api() || self.programs.has(agent.program());
         let signed_in = installed
             && match agent {
                 AgentId::Codex => self.programs.succeeds("codex", &["login", "status"]).await,
                 AgentId::Claude => self.programs.succeeds("claude", &["auth", "status"]).await,
                 AgentId::Agy => self.answered(agent).await.is_some(), // it has no command for this, but only answers after login
-                AgentId::Api => has_key,
+                AgentId::Grok => self.answered(agent).await.is_some(),
+                AgentId::Cursor => self.programs.succeeds(agent.program(), &["status"]).await,
+                AgentId::Api | AgentId::Byok => has_key,
             };
-        if installed && agent != AgentId::Api {
+        if installed && !agent.is_api() {
             self.remember_sign_in(agent, signed_in).await;
         }
         Status { installed, signed_in, fix: fix(agent, installed), unchecked: false }
@@ -175,6 +186,24 @@ impl Agents {
                 self.programs.ask("claude", &args, &[models::claude_question()], models::from_claude).await
             }
             AgentId::Agy => Some(models::from_agy(&self.programs.output("agy", &["models"]).await)),
+            AgentId::Grok => {
+                let output = self.programs.output("grok", &["models"]).await;
+                let (_, list) = output.split_once("Available models:")?;
+                Some(
+                    list.lines()
+                        .filter_map(|line| {
+                            let mut parts = line.split_whitespace();
+                            let marker = parts.next()?;
+                            if !matches!(marker, "-" | "*") {
+                                return None;
+                            }
+                            let id = parts.next()?.to_owned();
+                            Some(Model { name: id.clone(), id, recommended: marker == "*", ..Model::default() })
+                        })
+                        .collect(),
+                )
+            }
+            AgentId::Cursor | AgentId::Byok => None,
             AgentId::Api => {
                 let answer = self.web.get(OPENROUTER_MODELS).timeout(Duration::from_secs(20)).send().await.ok()?;
                 let body = answer.error_for_status().ok()?.bytes().await.ok()?;
@@ -234,7 +263,9 @@ fn fix(agent: AgentId, installed: bool) -> &'static str {
         (AgentId::Agy, true) => "agy login",
         (AgentId::Agy, false) if cfg!(windows) => "irm https://antigravity.google/cli/install.ps1 | iex",
         (AgentId::Agy, false) => "curl -fsSL https://antigravity.google/cli/install.sh | bash",
-        (AgentId::Api, _) => "",
+        (AgentId::Grok, true) => "grok login",
+        (AgentId::Cursor, true) => "cursor-agent login",
+        (AgentId::Cursor | AgentId::Grok | AgentId::Byok | AgentId::Api, _) => "",
     }
 }
 
@@ -252,6 +283,21 @@ mod tests {
 
     fn agents(home: &std::path::Path) -> Agents {
         Agents::new(format!("{}:/bin:/usr/bin", home.display()), home.join("models.json"), reqwest::Client::new())
+    }
+
+    #[tokio::test]
+    async fn grok_and_cursor_are_distinct_programs() {
+        let home = tempfile::tempdir().unwrap();
+        let dir = home.path();
+        program(dir, "grok", "printf 'Available models:\n  - slow\n  * grok-test (default)\n'");
+        std::os::unix::fs::symlink(dir.join("grok"), dir.join("agent")).unwrap();
+        let agents = agents(dir);
+        assert_eq!(agents.default_model(AgentId::Grok).await, "grok-test");
+        assert!(agents.status(AgentId::Grok, false).await.signed_in);
+        assert!(!agents.status(AgentId::Cursor, false).await.installed);
+        program(dir, "cursor-agent", r#"[ "$1" = status ]"#);
+        assert!(agents.status(AgentId::Cursor, false).await.signed_in);
+        assert!(!agents.known_status(AgentId::Byok, false).signed_in);
     }
 
     #[tokio::test]

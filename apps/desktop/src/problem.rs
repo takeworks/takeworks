@@ -41,8 +41,8 @@ async fn collect(c: &Gateway, id: Option<&str>, failed: Option<Video>) -> Reply 
     let os = version("uname", &["-r"], path);
     let cli = async {
         match agent {
-            Some(AgentId::Api) => env!("CARGO_PKG_VERSION").to_owned(),
-            Some(id) => version(id.id(), &["--version"], path).await,
+            Some(AgentId::Api | AgentId::Byok) => env!("CARGO_PKG_VERSION").to_owned(),
+            Some(id) => version(id.program(), &["--version"], path).await,
             None => String::new(),
         }
     };

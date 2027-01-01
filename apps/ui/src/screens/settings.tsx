@@ -10,7 +10,7 @@ import { go, call, patch, loadTemplates, useStore } from "@/lib/store"
 import { templateType } from "@/lib/templates"
 import type { Settings } from "@/lib/types"
 import { setTheme, currentTheme, type Theme } from "@/lib/theme"
-import { $t, setLang, type Lang } from "@/lib/i18n"
+import { $t, LANG, setLang, type Lang } from "@/lib/i18n"
 import { Gap } from "@/parts/common"
 import { Effect } from "@/parts/effect"
 import { Icon } from "@/parts/icon"
@@ -19,7 +19,7 @@ import { UpdateRows } from "@/parts/update-notice"
 import { McpSection } from "@/parts/mcp"
 import { Toggle } from "@/parts/toggle"
 import { TemplatePicture } from "@/parts/template-picture"
-import { VoiceGallery } from "@/parts/voice-gallery"
+import { VoiceGallery, VoicePack, hasVietnameseVoice } from "@/parts/voice-gallery"
 
 export const LANGUAGES = [{ value: "en", label: "English" }, { value: "vi", label: "Tiếng Việt" }]
 export const changeLang = (n: string) => void call("settings", { lang: n }).then(() => setLang(n as Lang), () => {})
@@ -69,13 +69,19 @@ function NewVideos() {
 
 function Voice({ c, install, runInstall }: { c: Settings } & Pick<ReturnType<typeof useMachineCheck>, "install" | "runInstall">) {
   const [editKey, setEditKey] = useState(false)
+  const [language, setLanguage] = useState<string>(location.hash.endsWith("/vi") || (hasVietnameseVoice(c) && !hasEnglishVoice(c)) ? "vi" : LANG)
+  const vi = language === "vi"
   return (
-    <Page title={$t`Voice`} about={$t`Narrates the English videos you make from now on. Press play to listen, press the card to choose.`}>
+    <Page title={$t`Voice`} about={$t`Set up a free voice for each language. Your video follows the language of your idea.`}>
+      <Block>
+        <div className="voiceLanguages"><SegmentedControl aria-label={$t`Video language`} options={LANGUAGES} value={language} onValueChange={setLanguage} /></div>
+        <VoicePack c={c} vietnamese={vi} install={install} runInstall={runInstall} />
+        {!vi && hasEnglishVoice(c) && <VoiceGallery key={String(c.has_key)} current={c.english_voice} />}
+      </Block>
       <Block><div className="settingsBlock_"><SettingRow head={<Effect n="eleven" />} name="ElevenLabs" captions={c.has_key ? $t`Saved on this computer. A one-minute video uses about 350 credits.` : $t`Optional. Adds ElevenLabs voices, paid with your credits.`}
         hand={!editKey && <button type="button" className="sub sm" onClick={() => setEditKey(true)}>{c.has_key ? $t`Change key` : $t`Add key`}</button>}>
         {editKey && <KeyInput enough={() => setEditKey(false)} done={() => setEditKey(false)} />}
-      </SettingRow><SettingRow name={$t`Vietnamese videos`} captions={$t`Read by a free Vietnamese voice on this computer. To use another one, choose it in each project.`} /><ItemList ds={c.checks.filter((m) => (m.id === "english" || m.id === "vietnamese") && !m.installed)} install={install} work={runInstall} /></div></Block>
-      <VoiceGallery key={String(c.has_key)} current={c.english_voice} />
+      </SettingRow></div></Block>
     </Page>
   )
 }
@@ -154,7 +160,7 @@ export function SettingsScreen() {
   const agent = c?.agents.find((a) => a.id === c.agent)
   const pages: { id: string; icon: ComponentProps<typeof Icon>["n"]; name: string; hint?: string; alert?: boolean }[] = [
     { id: "general", icon: "sliders", name: $t`General` }, { id: "video", icon: "wand", name: $t`Video defaults` },
-    { id: "agent", icon: "chat", name: "Agent", hint: agent?.name, alert: !!agent && !agent.signed_in }, { id: "voice", icon: "mic", name: $t`Voice`, alert: !!c && !hasEnglishVoice(c) },
+    { id: "agent", icon: "chat", name: "Agent", hint: agent?.name, alert: !!agent && !agent.signed_in }, { id: "voice", icon: "mic", name: $t`Voice`, alert: !!c && !(LANG === "vi" ? hasVietnameseVoice(c) : hasEnglishVoice(c)) },
     { id: "tools", icon: "link", name: $t`Tools and connections` }, { id: "mac", icon: "laptop", name: $t`This computer`, alert: !!c && stillMissing(c).length > 0 }, { id: "keys", icon: "keyboard", name: $t`Shortcuts` }, { id: "about", icon: "info", name: $t`About` },
   ]
   const page = pages.some((p) => p.id === asked) ? asked : "general"
@@ -166,7 +172,7 @@ export function SettingsScreen() {
         <nav aria-label={$t`Settings`}><b>{$t`Settings`}</b>{pages.map((p) => <button type="button" key={p.id} aria-current={p.id === page ? "page" : undefined} onClick={() => go("settings/" + p.id)}><Icon n={p.icon} /><span>{p.name}</span>{p.alert ? <i className="cd" role="img" aria-label={$t`Needs attention`} /> : p.hint && <small>{p.hint}</small>}</button>)}</nav>
         <div className="set-body" ref={body}>
           {page === "general" ? <General c={c} /> : page === "video" ? <NewVideos /> : page === "keys" ? <Shortcuts /> : page === "about" ? <About c={c} /> : !c ? waiting
-            : page === "agent" ? <Page title="Agent" about={$t`The agent writes and builds your videos. Codex, Claude Code and Antigravity use the subscription you already have. Switching only affects new work.`}><AgentList c={c} /></Page>
+            : page === "agent" ? <Page title="Agent" about={$t`Install and sign in to the CLI for your chosen agent, or use an API key without a CLI.`}><AgentList c={c} /></Page>
               : page === "voice" ? <Voice c={c} install={check.install} runInstall={check.runInstall} />
                 : page === "tools" ? <Page title={$t`Tools and connections`} about={$t`Give the agent more tools, or let other apps ask TakeWorks for a video.`}><McpSection /></Page>
                   : <ThisMac {...check} c={c} />}

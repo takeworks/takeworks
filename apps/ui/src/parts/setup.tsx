@@ -6,6 +6,7 @@ import { notify, patch, call, send, loadSettings, useStore } from "@/lib/store"
 import type { Settings, Installing, MachineItem } from "@/lib/types"
 import { PRESETS, saveModel, EFFORT_NAMES, findModel, useModel, type Agent } from "@/lib/model"
 import { $t, decimals } from "@/lib/i18n"
+import { CompatibleKey } from "./compatible-key"
 import { AgentSetup } from "./agent-setup"
 import { Icon } from "./icon"
 import { Pick } from "./pick"
@@ -18,10 +19,10 @@ export function SettingRow({ name, captions, head, hand, children }: { name: Rea
 }
 
 /** Command line to copy into Terminal: items installed machine-wide are run by the user themselves. */
-export function Command({ s }: { s: string }) {
+export function Command({ s, label }: { s: string; label?: string }) {
   const [openProject, setProject] = useState(false)
   const copy = async () => { try { await navigator.clipboard.writeText(s); setProject(true); setTimeout(() => setProject(false), 1600) } catch { notify($t`Could not copy. Select the text and copy it by hand`) } }
-  return <div className="command"><small>{$t`Run in Terminal`}</small><div><code>{s}</code><button type="button" className="sub sm" onClick={copy} aria-label={$t`Copy command ${s}`}>{openProject ? $t`Copied` : $t`Copy`}</button></div></div>
+  return <div className="command"><small>{label ?? $t`Run in Terminal`}</small><div><code>{s}</code><button type="button" className="sub sm" onClick={copy} aria-label={label ? $t`Copy ${label}` : $t`Copy command ${s}`}>{openProject ? $t`Copied` : $t`Copy`}</button></div></div>
 }
 const Head = ({ installed }: { installed: boolean }) => <span className={`readyMark${installed ? "" : " missingMark"}`} role="img" aria-label={installed ? $t`Ready|installed` : $t`Missing`}><Icon n={installed ? "tick" : "x"} /></span>
 const lift = (b: number) => (b >= 995e6 ? decimals(b / 1e9) + " GB" : Math.round(b / 1e6) + " MB")
@@ -91,8 +92,12 @@ function SubPackage({ a }: { a: Agent }) {
   return K.length ? <div className="hmc_ landscape"><PlanTick K={K} /></div> : null
 }
 
+const hasQuota = (a: Agent) => ["codex", "claude", "agy"].includes(a.id)
+const label = (a: Agent) => a.id === "api" ? "OpenRouter" : a.id === "byok" ? "BYOK · OpenAI-compatible" : a.name + " CLI"
+
 function Condition({ a }: { a: Agent }) {
-  const pack_ = useQuota(a.signed_in && a.id !== "api" ? a.id : undefined)?.plan
+  const pack_ = useQuota(a.signed_in && hasQuota(a) ? a.id : undefined)?.plan
+  if (a.id === "byok") return <>{a.signed_in ? a.default_model : $t`Bring your own key`}</>
   if (a.unchecked) return <>{$t`Checking`}</>
   return <>{a.id === "api" ? (a.signed_in ? $t`Ready · pay as you go with OpenRouter` : $t`Pay as you go, no subscription needed`) : a.signed_in ? $t`Ready` : a.installed ? $t`Installed, not signed in` : $t`Not installed`}{pack_ && <> · {$t`${pack_[0].toUpperCase() + pack_.slice(1)} plan`}</>}</>
 }
@@ -108,15 +113,15 @@ export function AgentList({ c, compact }: { c: Settings; compact?: boolean }) {
   const open = c.agents.find((a) => a.id === (seen || c.agent)) ?? c.agents[0]!
   return <div className="agents">
     <div className="agent-cards" role="group" aria-label="Agent">{c.agents.map((a) => (
-      <button type="button" key={a.id} className="agent-card" aria-pressed={a.id === c.agent} data-open={a.id === open.id || undefined} data-off={!a.signed_in || undefined} onClick={() => void choose(a)}>
-        <Effect n={a.id} /><span><b>{a.name}</b><small><Condition a={a} /></small></span>
+      <button type="button" key={a.id} className="agent-card" data-agent={a.id} aria-pressed={a.id === c.agent} data-open={a.id === open.id || undefined} data-off={!a.signed_in || undefined} onClick={() => void choose(a)}>
+        <Effect n={a.id} /><span><b>{label(a)}</b><small><Condition a={a} /></small></span>
         {a.id === c.agent && a.signed_in ? <i className="agent-tick"><Icon n="tick" /></i> : waiting === a.id ? <small>{$t`Switching`}</small> : null}
-        {!compact && a.signed_in && a.id !== "api" && <AgentBars a={a} />}
+        {!compact && a.signed_in && hasQuota(a) && <AgentBars a={a} />}
       </button>))}</div>
     {(!compact || !open.signed_in) && <div className="agent-more" key={open.id}>
-      {open.id === "api" ? <><OwnKey c={c} />{open.id === c.agent && !compact && open.signed_in && <ModelPicker a={open} />}</>
-        : !open.signed_in ? <AgentSetup a={open} />
-          : open.id === c.agent && <><ModelPicker a={open} /><SubPackage a={open} /></>}
+      {open.id === "byok" ? <CompatibleKey /> : open.id === "api" ? <><OwnKey c={c} />{open.id === c.agent && !compact && open.signed_in && <ModelPicker a={open} />}</>
+        : !open.signed_in ? <AgentSetup a={{ ...open, name: label(open) }} />
+          : open.id === c.agent && <><ModelPicker a={open} />{hasQuota(open) && <SubPackage a={open} />}</>}
     </div>}
   </div>
 }
