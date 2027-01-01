@@ -86,6 +86,8 @@ export const UI: Record<string, string> = {
   "Could not send the file": "Không gửi được file",
   "TikTok, Reels, Shorts": "TikTok, Reels, Shorts",
   "YouTube, desktop, TV": "YouTube, máy tính, TV",
+  "Tall phone screen": "Màn hình điện thoại dọc",
+  "Wide phone screen": "Màn hình điện thoại ngang",
   "Square post": "Bài đăng vuông",
   "Instagram post": "Bài đăng Instagram",
   "Portrait, shorter than TikTok": "Dọc, thấp hơn TikTok",

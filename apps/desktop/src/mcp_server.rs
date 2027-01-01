@@ -12,6 +12,7 @@ use rmcp::{
 };
 use serde_json::{Value, json};
 use std::sync::Arc;
+use takeworks_video::Frame;
 
 pub type McpService = StreamableHttpService<Server, LocalSessionManager>;
 
@@ -140,7 +141,7 @@ fn tools() -> Vec<Tool> {
             json!({
                 "idea": {"type": "string", "description": "What the video is about, in the language it should be in. May contain a full script.", "maxLength": 4000},
                 "project": {"type": "string", "description": "Project id from list_projects"},
-                "aspect_ratio": {"type": "string", "enum": ["9:16", "16:9", "1:1", "4:5", "3:4", "4:3"], "description": "Frame of the video. Default 9:16, or what the idea asks for."},
+                "aspect_ratio": {"type": "string", "enum": Frame::ALL.map(Frame::ratio), "description": "Frame of the video. Default 9:16, or what the idea asks for."},
                 "find_sources": {"type": "boolean", "description": "Research the web first. Leave out to let TakeWorks decide."},
                 "voice": {"type": "boolean", "description": "false makes a video with text and music only. Default true."},
                 "start": {"type": "boolean", "description": "false creates the video without doing anything yet. Default true."}
@@ -293,7 +294,7 @@ impl Server {
                     .collect()
             })
             .unwrap_or_default();
-        json!({"id": id, "title": p["name"], "status": status, "error": p["error"], "jobs": jobs, "seconds": p["duration"], "language":p["language"].as_str().unwrap_or("vi"),"silent":p["silent"]==true,"by_hand":p["by_hand"]==true,"script": p["script"], "sources": p["sources"], "unsupported_lines": p["doubts"],
+        json!({"id": id, "title": p["name"], "status": status, "error": p["error"], "jobs": jobs, "seconds": p["duration"], "aspect_ratio":p["aspect"].as_str().and_then(Frame::from_code).unwrap_or(Frame::VERTICAL).ratio(), "language":p["language"].as_str().unwrap_or("vi"),"silent":p["silent"]==true,"by_hand":p["by_hand"]==true,"script": p["script"], "sources": p["sources"], "unsupported_lines": p["doubts"],
             "scenes": p["scenes"].as_array().map(|c| c.iter().map(|c| json!({"name": c["name"], "from": c["a"], "to": c["b"]})).collect::<Vec<_>>()), "messages": messages,
             "mp4": if status == "exported" { json!(format!("{}/{id}/{id}.mp4", self.videos_dir)) } else { Value::Null }, "open_in_app": format!("{}/#v/{id}", self.base_url)})
     }
@@ -469,6 +470,13 @@ mod tests {
         let app = Router::new()
             .route_service("/mcp", open(reqwest::Client::new(), port, String::new()))
             .route(
+                "/api/create",
+                post(|Json(body): Json<Value>| async move {
+                    assert!(matches!(body["aspect"].as_str(), Some("9x18" | "18x9")));
+                    Json(json!({"id":"demo","aspect":body["aspect"]}))
+                }),
+            )
+            .route(
                 "/api/demo/studio_frame",
                 post(|Json(body): Json<Value>| async move {
                     assert_eq!(body, json!({"frame":30}));
@@ -497,6 +505,12 @@ mod tests {
         let call = |name: &'static str, args: Value| {
             CallToolRequestParams::new(name).with_arguments(args.as_object().unwrap().clone())
         };
+        for ratio in ["18:9", "9:18"] {
+            let args = json!({"idea":"Test","aspect_ratio":ratio,"start":false});
+            let video = client.call_tool(call("create_video", args)).await.unwrap();
+            let reply: Value = serde_json::from_str(&video.content[0].as_text().unwrap().text).unwrap();
+            assert_eq!(reply["aspect_ratio"], ratio);
+        }
         let frame = client.call_tool(call("get_frame", json!({"video":"demo","frame":30}))).await.unwrap();
         assert_eq!(frame.content[0].as_image().unwrap().mime_type, "image/jpeg");
         let edit = client

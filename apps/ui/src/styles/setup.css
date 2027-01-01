@@ -25,7 +25,7 @@
 .theme-picture>i{width:20%;border-radius:4px;background:linear-gradient(var(--tp-ink) 0 0) 0 4px/70% 4px no-repeat,linear-gradient(var(--tp-ink) 0 0) 0 14px/90% 4px no-repeat,linear-gradient(var(--tp-ink) 0 0) 0 24px/55% 4px no-repeat;opacity:.28}
 .theme-picture>span{flex:1;border-radius:6px;background:var(--tp-panel);display:grid;align-content:center;justify-items:center;gap:6px}.theme-picture span i{width:52%;height:6px;border-radius:3px;background:var(--tp-ink)}.theme-picture span i+i{width:70%;height:20px;border-radius:5px;opacity:.12}.theme-picture b{width:18px;height:6px;border-radius:3px;background:var(--gold)}
 
-.aspect-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.aspect-tiles button{display:grid;grid-template-columns:44px minmax(0,1fr);column-gap:14px;align-items:center;padding:12px 14px;border-radius:14px}
+.aspect-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.aspect-tiles button{display:grid;grid-template-columns:44px minmax(0,1fr);column-gap:14px;align-items:center;padding:12px 14px;border-radius:14px}
 .aspect-shape{grid-row:span 2;width:44px;height:44px;display:grid;place-items:center}.aspect-shape i{display:block;border-radius:4px;box-shadow:inset 0 0 0 1.5px var(--mfg);transition:background-color var(--normal) var(--ease)}.aspect-tiles [aria-pressed=true] .aspect-shape i{background:var(--fg);box-shadow:none}
 .aspect-tiles b{font-size:14px;font-weight:500;line-height:20px;align-self:end}.aspect-tiles small{color:var(--mfg);font-size:12px;line-height:16px;align-self:start}
 

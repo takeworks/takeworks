@@ -38,9 +38,11 @@
       "required": true,
       "options": [
         { "value": "9x16", "label": "Portrait (9:16)", "label_vi": "Dọc (9:16)" },
-        { "value": "16x9", "label": "Landscape (16:9)", "label_vi": "Ngang (16:9)" }
+        { "value": "16x9", "label": "Landscape (16:9)", "label_vi": "Ngang (16:9)" },
+        { "value": "9x18", "label": "Portrait (9:18)", "label_vi": "Dọc (9:18)" },
+        { "value": "18x9", "label": "Landscape (18:9)", "label_vi": "Ngang (18:9)" }
       ],
-      "help": "Video frame shape: 9x16 portrait or 16x9 landscape."
+      "help": "Choose portrait (9x16 or 9x18) or landscape (16x9 or 18x9)."
     },
     {
       "key": "length",

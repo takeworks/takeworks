@@ -2,6 +2,8 @@
 
 Open Settings → Tools and connections, turn on MCP server and copy the address into a trusted client on the same computer. Keep TakeWorks open. A connected client can read video content and change projects. Use `list_videos` to find a video ID and `get_video` to check its status. If the status is `waiting_for_user`, answer in TakeWorks.
 
+For a new video, pass `aspect_ratio` to `create_video`, for example `"18:9"` (2160 × 1080) or `"9:18"` (1080 × 2160). Check `aspect_ratio` in `get_video` before editing.
+
 ## Inspect and edit a timeline
 
 1. Call `get_timeline` with `{"video":"demo"}`. Use the returned item IDs, revision, length and pictures per second. A scripted video needs scenes before its timeline is available.

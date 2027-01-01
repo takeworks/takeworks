@@ -523,6 +523,25 @@ fn is_near(found: [u8; 3], expected: [u8; 3]) -> bool {
 }
 
 #[tokio::test]
+async fn extra_wide_and_tall_exports_keep_the_selected_frame() {
+    let studio = Studio::open();
+    let clip = footage(&studio, "short.mp4", "-f lavfi -i color=red:s=640x360:r=30:d=0.5");
+    let new = ByHand { aspect: Some("18x9".into()), ..ByHand::default() };
+    let maker = studio.desk.create_by_hand(new).await.unwrap();
+    maker.command("timeline", &json!({"do": "use", "footage": clip})).await.unwrap();
+    copied(&maker).await;
+    let export = async |maker: &Maker| {
+        send(maker, "export", json!({})).await;
+        let video = studio.finish(maker).await;
+        assert_eq!(video.error, None);
+        takeworks_library::probe(&maker.file()).size.unwrap()
+    };
+    assert_eq!(export(&maker).await, (2160, 1080));
+    let tall = maker.change_frame("9x18").await.unwrap();
+    assert_eq!(export(&tall).await, (1080, 2160));
+}
+
+#[tokio::test]
 async fn a_video_is_made_by_hand_from_start_to_file() {
     let studio = Studio::open();
     let red = footage(&studio, "red.mp4", "-f lavfi -i color=red:s=640x360:r=25:d=2 -f lavfi -i sine=d=2 -c:a aac");

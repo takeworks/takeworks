@@ -74,7 +74,7 @@ A skill teaches the agent one thing: a way of telling, a visual style, a caption
 - **Your footage.** Cut a long video down to the part that matters, from a file or a link, or build around your own clips, photos and music. Link a folder and name it with `@`: the agent looks through it and picks. The files stay where they are, the app only reads them, and each video says which of them it used.
 - **Real maps.** A satellite globe that flies from space down to an island.
 - **Music that fits.** A composer writes a track in the mood of each video.
-- **Any shape.** 9:16, 16:9, 1:1, 4:5, 3:4 and 4:3. Make another shape of a finished video in one step.
+- **Any shape.** 9:16, 16:9, 9:18, 18:9, 1:1, 4:5, 3:4 and 4:3. Make another shape of a finished video in one step.
 - **Projects** keep a style, a voice and footage for one channel or client.
 - **Export** as MP4, or as a package for Premiere, Final Cut and CapCut.
 - **MCP.** Plug in your own tools or [control Studio from an MCP client](docs/studio-mcp.md) on your computer.

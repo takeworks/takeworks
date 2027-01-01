@@ -5,6 +5,8 @@ import { $t } from "./i18n"
 export const ASPECTS: Record<string, { w: number; h: number; about: string }> = {
   "9x16": { w: 1080, h: 1920, about: $t`TikTok, Reels, Shorts` },
   "16x9": { w: 1920, h: 1080, about: $t`YouTube, desktop, TV` },
+  "9x18": { w: 1080, h: 2160, about: $t`Tall phone screen` },
+  "18x9": { w: 2160, h: 1080, about: $t`Wide phone screen` },
   "1x1": { w: 1080, h: 1080, about: $t`Square post` },
   "4x5": { w: 1080, h: 1350, about: $t`Instagram post` },
   "3x4": { w: 1080, h: 1440, about: $t`Portrait, shorter than TikTok` },

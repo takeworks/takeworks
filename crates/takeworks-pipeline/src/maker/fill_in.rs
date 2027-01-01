@@ -456,7 +456,7 @@ impl Maker {
                - `heading`: a short one-line title (1 to 3 words), grounded ONLY in the dates, what the user wrote, or what is plainly visible in those pictures (e.g. \"Mountains\", \"Cafe Morning\", \"City Night\", \"April\").\n\
                - `files`: 2 to 4 unique file ids from the list above (NEVER repeat a file id across chapters).\n\
              - NEVER invent names of people, specific cities/countries/landmarks you cannot verify from the photos or user text, fake dates, or achievements the user did not state.\n\
-             - Keep `folder` set to the folder reference (or list of file ids), set `year` from the user request or dates (default \"2026\"), keep `frame` (\"9x16\" or \"16x9\") and `length` (18 to 60, default 35).\n\
+             - Keep `folder` set to the folder reference (or list of file ids), set `year` from the user request or dates (default \"2026\"), keep `frame` (\"9x16\", \"16x9\", \"9x18\" or \"18x9\") and `length` (18 to 60, default 35).\n\
              - Leave `music` omitted unless the user explicitly named a song from the list.\n",
             sheet_names.join(", "),
             file_table.join("\n"),
