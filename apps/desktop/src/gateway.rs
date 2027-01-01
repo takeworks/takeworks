@@ -185,7 +185,9 @@ async fn handle(State(c): State<Arc<Gateway>>, r: Request) -> Response {
     if *r.method() == Method::POST && r.uri().path() == "/api/save-dialog" {
         return save_dialog(r).await;
     }
-    if *r.method() == Method::POST && matches!(r.uri().path(), "/api/mcp" | "/api/mcp-call" | "/api/api-key") {
+    if *r.method() == Method::POST
+        && matches!(r.uri().path(), "/api/mcp" | "/api/mcp-call" | "/api/api-key" | "/api/byok")
+    {
         return mcp(&c, r).await;
     }
     if *r.method() == Method::POST && r.uri().path() == "/api/update" {
@@ -262,6 +264,7 @@ async fn mcp(c: &Gateway, r: Request) -> Response {
     if r.headers().get("x-sk").is_none_or(|x| x != "1") {
         return error(StatusCode::FORBIDDEN, "Not allowed");
     }
+    let custom = r.uri().path() == "/api/byok";
     let (calling, is_key) = (r.uri().path() == "/api/mcp-call", r.uri().path() == "/api/api-key");
     let Ok(b) = axum::body::to_bytes(r.into_body(), 1 << 20).await else {
         return error(StatusCode::BAD_REQUEST, "The request is too large");
@@ -269,7 +272,13 @@ async fn mcp(c: &Gateway, r: Request) -> Response {
     let Ok(mut d) = serde_json::from_slice::<serde_json::Value>(&b) else {
         return error(StatusCode::BAD_REQUEST, "The request could not be read");
     };
-    let result = if is_key {
+    let result = if custom {
+        if c.desk.productions.is_busy() {
+            Err("Wait for the current video before changing BYOK".into())
+        } else {
+            crate::api_key::update_custom(d).await
+        }
+    } else if is_key {
         match d["key"].as_str() {
             Some(k) => crate::api_key::set(k).await,
             None if d["remove"] == true => crate::api_key::remove().await,
@@ -330,7 +339,10 @@ async fn native_route(c: &Gateway, u: &str, query: &str, range: Option<&str>) ->
         ["api", "screen"] => Some(json_response(&crate::screen::view(c))),
         ["api", "style"] => Some(answer(with_library(c, |l| to_json(l.shared_style()?)).await)),
         ["api", "setup"] => Some(json_response(&c.voices.progress())),
-        // for a Vietnamese video only the voices of the account
+        ["api", "narrators", item @ ("english" | "vietnamese")] => {
+            Some(json_response(&c.voices.narrators(*item == "english").await))
+        }
+        // Legacy project picker adds the Vietnamese default separately.
         ["api", "voice"] => {
             let is_english = !query.split('&').any(|part| part.starts_with("account="));
             Some(answer(c.voices.list(is_english).await.and_then(to_json)))
@@ -356,6 +368,7 @@ async fn native_route(c: &Gateway, u: &str, query: &str, range: Option<&str>) ->
         ["api", "template-jobs"] => Some(answer(to_json(c.template_jobs.progress()))),
         ["api", "agent-setup"] => Some(answer(to_json(c.setup.progress()))),
         ["api", "update"] => Some(json_response(&crate::updates::status())),
+        ["api", "byok"] => Some(json_response(&crate::api_key::custom_view())),
         ["api", "api-key"] => Some(json_response(&crate::api_key::view().await)),
         ["api", "mcp"] => Some(json_response(&c.mcp.list().await)),
         ["api", "mcp-wait"] => Some(json_response(&c.mcp.tools_for(Some(query).filter(|x| !x.is_empty())).await)),

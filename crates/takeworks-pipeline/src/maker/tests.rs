@@ -523,6 +523,25 @@ fn is_near(found: [u8; 3], expected: [u8; 3]) -> bool {
 }
 
 #[tokio::test]
+async fn extra_wide_and_tall_exports_keep_the_selected_frame() {
+    let studio = Studio::open();
+    let clip = footage(&studio, "short.mp4", "-f lavfi -i color=red:s=640x360:r=30:d=0.5");
+    let new = ByHand { aspect: Some("18x9".into()), ..ByHand::default() };
+    let maker = studio.desk.create_by_hand(new).await.unwrap();
+    maker.command("timeline", &json!({"do": "use", "footage": clip})).await.unwrap();
+    copied(&maker).await;
+    let export = async |maker: &Maker| {
+        send(maker, "export", json!({})).await;
+        let video = studio.finish(maker).await;
+        assert_eq!(video.error, None);
+        takeworks_library::probe(&maker.file()).size.unwrap()
+    };
+    assert_eq!(export(&maker).await, (2160, 1080));
+    let tall = maker.change_frame("9x18").await.unwrap();
+    assert_eq!(export(&tall).await, (1080, 2160));
+}
+
+#[tokio::test]
 async fn a_video_is_made_by_hand_from_start_to_file() {
     let studio = Studio::open();
     let red = footage(&studio, "red.mp4", "-f lavfi -i color=red:s=640x360:r=25:d=2 -f lavfi -i sine=d=2 -c:a aac");
@@ -1334,4 +1353,24 @@ async fn scenes_without_captions_of_their_own_get_the_words_they_say() {
     fs::write(maker.production.web().join("index.html"), page).unwrap();
     send(&maker, "timeline", json!({"do": "make_captions", "again": true})).await;
     assert!(captioned(&maker).await.contains("captions of their own"));
+}
+
+#[tokio::test]
+async fn studio_mcp_reads_edits_and_previews_frames() {
+    let studio = Studio::open();
+    let red = footage(&studio, "red.mp4", "-f lavfi -i color=red:s=64x64:r=30:d=2");
+    let maker = studio.desk.create_by_hand(ByHand::default()).await.unwrap();
+    send(&maker, "timeline", json!({"do":"use","footage":red})).await;
+    copied(&maker).await;
+    let before = maker.studio_timeline().await.unwrap().unwrap();
+    let edit = json!({"base":before["revision"],"commands":[{"do":"split","id":"i2","at":30}]});
+    assert!(maker.studio_edit(&edit).await.unwrap().starts_with("Done"));
+    assert!(maker.studio_edit(&edit).await.unwrap().contains("Nothing was changed"));
+    assert_eq!(maker.studio_timeline().await.unwrap().unwrap()["items"].as_array().unwrap().len(), 2);
+    assert!(maker.studio_frame(30).await.unwrap().starts_with(&[0xff, 0xd8]));
+    assert!(maker.studio_frame(60).await.is_err());
+    for (command, count) in [("undo", 1), ("redo", 2)] {
+        send(&maker, "timeline", json!({"do":command})).await;
+        assert_eq!(maker.video().timeline.known().unwrap().items.len(), count);
+    }
 }

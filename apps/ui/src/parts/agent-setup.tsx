@@ -46,9 +46,15 @@ export function AgentSetup({ a }: { a: Agent }) {
   </div>
 
   return <div className="agent-setup">
+    {!a.installed && (a.id === "grok" || a.id === "cursor") ? <p>
+      {$t`Install ${a.name} and make sure the command is on PATH.`} <code>{a.id === "grok" ? "grok" : "cursor-agent"}</code>
+      {" · "}<a target="_blank" rel="noreferrer" href={a.id === "grok" ? "https://x.ai/cli" : "https://cursor.com/cli"}>{$t`Installation guide`}</a>
+      {" "}<button type="button" className="sub sm" onClick={() => void loadSettings()}>{$t`Check again`}</button>
+    </p> : <>
     <p>{a.installed ? $t`${a.name} is on this computer and only needs you to sign in.` : $t`${a.name} is not on this computer yet. TakeWorks runs its maker’s official installer, then opens the sign-in page.`}</p>
     {t?.state === "failed" && <p className="errorText_" role="alert">{serverText(t.line)}</p>}
-    <div><button type="button" className="primary" onClick={() => order({ start: a.installed ? "sign_in" : "install" })}>{a.installed ? $t`Sign in to ${a.name}` : $t`Install ${a.name} and sign in`}</button></div>
-    <details><summary>{$t`Do it yourself in Terminal`}</summary><Command s={a.fix} /></details>
+    <div><button type="button" className="primary" onClick={() => order({ start: a.installed ? "sign_in" : "install" })}>{a.installed ? $t`Sign in to ${a.name}` : $t`Install ${a.name} and sign in`}</button></div></>}
+
+    {a.fix && <details><summary>{$t`Do it yourself in Terminal`}</summary><Command s={a.fix} /></details>}
   </div>
 }

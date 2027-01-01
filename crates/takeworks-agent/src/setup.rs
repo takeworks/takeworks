@@ -125,7 +125,7 @@ impl Setup {
 
     /// Starts in the background. Nothing changes when this agent is already being set up.
     pub fn start(&self, agent: AgentId, work: Work) -> Result<(), SetupError> {
-        if agent == AgentId::Api {
+        if agent.is_api() || work == Work::Install && matches!(agent, AgentId::Grok | AgentId::Cursor) {
             return Err(SetupError::NoProgram);
         }
         let mut jobs = self.jobs();
@@ -192,7 +192,7 @@ impl Setup {
             self.install(agent).await?;
             self.change(agent, |progress| (progress.work, progress.line) = (Work::SignIn, String::new()));
         }
-        let program = find(agent.id(), &self.search_path).ok_or(Failure::NotFound)?;
+        let program = find(agent.program(), &self.search_path).ok_or(Failure::NotFound)?;
         let mut command = self.command(program);
         command.args(sign_in(agent));
         self.follow(agent, command, codes, SIGN_IN_PATIENCE).await
@@ -305,7 +305,7 @@ fn installer(agent: AgentId) -> &'static str {
         (AgentId::Claude, false) => "https://claude.ai/install.sh",
         (AgentId::Agy, true) => "https://antigravity.google/cli/install.ps1",
         (AgentId::Agy, false) => "https://antigravity.google/cli/install.sh",
-        (AgentId::Api, _) => "",
+        (AgentId::Api | AgentId::Byok | AgentId::Grok | AgentId::Cursor, _) => "",
     }
 }
 

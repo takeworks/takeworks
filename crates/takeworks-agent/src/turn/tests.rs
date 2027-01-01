@@ -118,7 +118,7 @@ mod programs {
     impl Desk {
         fn new(agent: AgentId, script: &str) -> Self {
             let root = tempfile::tempdir().unwrap();
-            let program = root.path().join(agent.id());
+            let program = root.path().join(agent.program());
             std::fs::write(&program, format!("#!/bin/sh\n{script}\n")).unwrap();
             std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
             let folder = root.path().join("web");
@@ -153,6 +153,20 @@ mod programs {
     }
 
     const CLAUDE: &str = r#"while read -r line; do echo "$line" >> ../heard; echo '{"type":"result","result":"Done.","session_id":"s"}'; done"#;
+
+    #[tokio::test]
+    async fn headless_clis_receive_stdin_and_return_their_session() {
+        for (agent, response) in [
+            (AgentId::Grok, r#"{"text":"cat","sessionId":"g1"}"#),
+            (AgentId::Cursor, r#"{"type":"result","result":"cat","session_id":"c1"}"#),
+        ] {
+            let desk = Desk::new(agent, &format!("grep -q 'Draw a cat' || exit 1\necho '{response}'"));
+            let (answer, _) = desk.run(&Inbox::default()).await;
+            let answer = answer.unwrap();
+            assert_eq!(answer.text, "cat");
+            assert_eq!(answer.session.as_deref(), Some(if agent == AgentId::Grok { "g1" } else { "c1" }));
+        }
+    }
 
     #[tokio::test]
     async fn claude_hears_messages_until_nothing_more_can_come() {

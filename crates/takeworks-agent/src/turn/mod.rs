@@ -10,6 +10,7 @@ mod claude;
 mod codex;
 mod devin;
 mod event;
+mod headless;
 mod inbox;
 mod start;
 
@@ -163,7 +164,7 @@ async fn work(
         if is_new && task.folder.is_some() {
             session = match task.agent {
                 AgentId::Claude => Some(uuid::Uuid::new_v4().to_string()),
-                AgentId::Api => Some(format!("tw-{}", uuid::Uuid::new_v4().simple())),
+                AgentId::Api | AgentId::Byok => Some(format!("tw-{}", uuid::Uuid::new_v4().simple())),
                 _ => None,
             };
         }
@@ -171,8 +172,9 @@ async fn work(
         let mut reader: Box<dyn Reader> = match task.agent {
             AgentId::Claude => Box::new(claude::Claude::new(has_page, if is_new { 0.0 } else { task.spent })),
             AgentId::Codex => Box::new(codex::Codex::new(has_page)),
+            AgentId::Grok | AgentId::Cursor => Box::<headless::Headless>::default(),
             AgentId::Agy => Box::new(agy::Agy::new(has_page)),
-            AgentId::Api => Box::new(api::Api::new(has_page)),
+            AgentId::Api | AgentId::Byok => Box::new(api::Api::new(has_page)),
         };
         let start = Start::new(task, session.as_deref(), is_new, &prompt, used).await?;
         let ended = start.run(task, reader.as_mut(), inbox, &mut count).await?;
@@ -197,7 +199,7 @@ async fn work(
             }
             other => {
                 let said = if let Err(Failure::Said(said)) = other { said } else { String::new() };
-                if task.agent == AgentId::Api {
+                if task.agent.is_api() {
                     let silent = "The model did not answer. Retry";
                     return Err(TurnError::Model(if said.is_empty() { silent.to_owned() } else { said }));
                 }

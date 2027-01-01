@@ -55,6 +55,7 @@ impl Start {
                 (claude::arguments(task, session.unwrap_or_default(), is_new), Some(claude::message(prompt)))
             }
             AgentId::Codex => (codex::arguments(task, session), Some(prompt.to_owned())),
+            AgentId::Grok | AgentId::Cursor => (super::headless::arguments(task, session), Some(prompt.to_owned())),
             AgentId::Agy => {
                 let is_long = cfg!(windows) && prompt.chars().count() > LONG_PROMPT;
                 if is_long {
@@ -62,7 +63,9 @@ impl Start {
                 }
                 (agy::arguments(task, session, if is_long { READ_THE_FILE } else { prompt }), None)
             }
-            AgentId::Api => (vec!["--agent-api".to_owned()], Some(api::job(task, session, prompt, spent).to_string())),
+            AgentId::Api | AgentId::Byok => {
+                (vec!["--agent-api".to_owned()], Some(api::job(task, session, prompt, spent).to_string()))
+            }
         };
         let mut child = command(task, folder)?
             .args(arguments)
@@ -172,8 +175,13 @@ impl Start {
 /// The agent's program, with none of the user's keys in its environment.
 fn command(task: &Task, folder: &Path) -> io::Result<Command> {
     let program = match task.agent {
-        AgentId::Api => std::env::current_exe()?,
-        agent => find(agent.id(), &task.search_path).unwrap_or_else(|| agent.id().into()),
+        AgentId::Api | AgentId::Byok => std::env::current_exe()?,
+        agent => find(agent.program(), &task.search_path).ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::NotFound,
+                format!("{} CLI not found. Check {} in PATH", agent.name(), agent.program()),
+            )
+        })?,
     };
     let mut command = Command::from(takeworks_programs::command(program));
     command.current_dir(folder).env("PATH", &task.search_path).envs(task.environment.iter().cloned());
@@ -192,7 +200,7 @@ struct Log(Option<std::fs::File>);
 
 impl Log {
     fn open(task: &Task) -> io::Result<Self> {
-        let folder = task.logs.as_ref().filter(|_| task.folder.is_some() || task.agent == AgentId::Api);
+        let folder = task.logs.as_ref().filter(|_| task.folder.is_some() || task.agent.is_api());
         let Some(folder) = folder else { return Ok(Self(None)) };
         std::fs::create_dir_all(folder)?;
         let file = folder.join(format!("{}.jsonl", task.agent.id()));

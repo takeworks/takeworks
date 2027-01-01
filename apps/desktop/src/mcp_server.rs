@@ -12,6 +12,7 @@ use rmcp::{
 };
 use serde_json::{Value, json};
 use std::sync::Arc;
+use takeworks_video::Frame;
 
 pub type McpService = StreamableHttpService<Server, LocalSessionManager>;
 
@@ -35,7 +36,7 @@ pub fn open(client: reqwest::Client, port: u16, videos_dir: String) -> McpServic
 const INSTRUCTIONS: &str = "TakeWorks turns an idea into a finished vertical video (MP4) on this computer. \
 create_video starts the whole job and returns at once; making a video takes several minutes, so poll get_video every 30 seconds or so. \
 To control each job yourself, call create_video with start=false, then find_sources, write_script, record_voice, build_visuals, check_video and export_video. \
-Only call the jobs the video needs. TakeWorks refuses a job whose input is missing. \
+For Studio edits, read get_timeline first, pass its revision as base to edit_timeline and inspect get_frame. Use set_voice to enable narration before recording a silent video. Only call the jobs the video needs. TakeWorks refuses a job whose input is missing. \
 If get_video returns waiting_for_user, the person must answer inside the TakeWorks app; you cannot answer for them.";
 
 fn tool(name: &'static str, description: &'static str, input: Value, required: &[&str], read_only: bool) -> Tool {
@@ -52,6 +53,73 @@ fn tools() -> Vec<Tool> {
     let v = || json!({"type": "string", "description": "Video id from list_videos or create_video"});
     let instructions = |s: &str| json!({"type": "string", "description": s, "maxLength": 2000});
     vec![
+        tool(
+            "get_timeline",
+            "Read the Studio revision, items with absolute frames and keys, available media and sounds. Frame numbers start at zero.",
+            json!({"video":v()}),
+            &["video"],
+            true,
+        ),
+        tool(
+            "get_frame",
+            "Render a Studio frame as JPEG. Use a zero-based frame below the timeline length.",
+            json!({"video":v(),"frame":{"type":"integer","minimum":0,"maximum":4294967295u32}}),
+            &["video", "frame"],
+            true,
+        ),
+        tool(
+            "edit_timeline",
+            r#"Apply one undoable batch using the revision from get_timeline as base. Examples: {"do":"key","id":"i3","at":90,"scale":1.2}, {"do":"add_text","words":"Hello","start":90,"length":60}, {"do":"set","ids":["i3"],"opacity":0.8}, {"do":"use","footage":"...","track":"layer","start":30}. Times in frames. Read again after changes."#,
+            json!({"video":v(),"base":{"type":"integer","minimum":0},"operations":{"type":"array","minItems":1,"maxItems":200,"items":{"type":"object","properties":{"do":{"type":"string"}},"required":["do"]}}}),
+            &["video", "base", "operations"],
+            false,
+        ),
+        tool("undo", "Undo the latest Studio timeline edit.", json!({"video":v()}), &["video"], false),
+        tool("redo", "Redo the last undone Studio timeline edit.", json!({"video":v()}), &["video"], false),
+        tool(
+            "list_voices",
+            "List voice IDs and local pack status for a language.",
+            json!({"language":{"enum":["vi","en"],"type":"string"}}),
+            &["language"],
+            true,
+        ),
+        tool(
+            "install_voice",
+            "Download the free local voice pack for the requested language. Check list_voices for readiness.",
+            json!({"language":{"enum":["vi","en"],"type":"string"}}),
+            &["language"],
+            false,
+        ),
+        tool(
+            "set_voice",
+            "Change narration on a scripted video and resume. Use free for local Vietnamese, off for silence, or an ID from list_voices. Paid choices require approval inside TakeWorks.",
+            json!({"video":v(),"id":{"type":"string","minLength":1}}),
+            &["video", "id"],
+            false,
+        ),
+        tool("list_music", "List music tracks and codes.", json!({}), &[], true),
+        tool(
+            "set_music",
+            "Choose background music from list_music and resume.",
+            json!({"video":v(),"code":{"type":"string","minLength":1}}),
+            &["video", "code"],
+            false,
+        ),
+        tool(
+            "update_script",
+            "Replace the complete script with lines and resume. Supply the last script as base to avoid overwriting edits.",
+            json!({"video":v(),"script":{"type":"array","minItems":1,"items":{"type":"string","maxLength":400}},"base":{"type":"array","items":{"type":"string"}}}),
+            &["video", "script", "base"],
+            false,
+        ),
+        tool("list_templates", "List available template names and slugs.", json!({}), &[], true),
+        tool(
+            "apply_template",
+            "Send a template to the video as a tagged message. The TakeWorks agent may work on it.",
+            json!({"video":v(),"slug":{"type":"string","minLength":1}}),
+            &["video", "slug"],
+            false,
+        ),
         tool("list_videos", "List the user's videos, newest first.", json!({}), &[], true),
         tool(
             "list_projects",
@@ -73,7 +141,7 @@ fn tools() -> Vec<Tool> {
             json!({
                 "idea": {"type": "string", "description": "What the video is about, in the language it should be in. May contain a full script.", "maxLength": 4000},
                 "project": {"type": "string", "description": "Project id from list_projects"},
-                "aspect_ratio": {"type": "string", "enum": ["9:16", "16:9", "1:1", "4:5", "3:4", "4:3"], "description": "Frame of the video. Default 9:16, or what the idea asks for."},
+                "aspect_ratio": {"type": "string", "enum": Frame::ALL.map(Frame::ratio), "description": "Frame of the video. Default 9:16, or what the idea asks for."},
                 "find_sources": {"type": "boolean", "description": "Research the web first. Leave out to let TakeWorks decide."},
                 "voice": {"type": "boolean", "description": "false makes a video with text and music only. Default true."},
                 "start": {"type": "boolean", "description": "false creates the video without doing anything yet. Default true."}
@@ -226,13 +294,82 @@ impl Server {
                     .collect()
             })
             .unwrap_or_default();
-        json!({"id": id, "title": p["name"], "status": status, "error": p["error"], "jobs": jobs, "seconds": p["duration"], "script": p["script"], "sources": p["sources"], "unsupported_lines": p["doubts"],
+        json!({"id": id, "title": p["name"], "status": status, "error": p["error"], "jobs": jobs, "seconds": p["duration"], "aspect_ratio":p["aspect"].as_str().and_then(Frame::from_code).unwrap_or(Frame::VERTICAL).ratio(), "language":p["language"].as_str().unwrap_or("vi"),"silent":p["silent"]==true,"by_hand":p["by_hand"]==true,"script": p["script"], "sources": p["sources"], "unsupported_lines": p["doubts"],
             "scenes": p["scenes"].as_array().map(|c| c.iter().map(|c| json!({"name": c["name"], "from": c["a"], "to": c["b"]})).collect::<Vec<_>>()), "messages": messages,
             "mp4": if status == "exported" { json!(format!("{}/{id}/{id}.mp4", self.videos_dir)) } else { Value::Null }, "open_in_app": format!("{}/#v/{id}", self.base_url)})
     }
 
     async fn run(&self, name: &str, d: Value, caller: &str) -> Result<Value, String> {
         match name {
+            "get_timeline" | "get_frame" | "edit_timeline" => {
+                let (route, body) = match name {
+                    "get_frame" => ("studio_frame", json!({"frame":d["frame"]})),
+                    "edit_timeline" => ("studio_edit", json!({"base":d["base"],"commands":d["operations"]})),
+                    _ => ("studio_timeline", json!({})),
+                };
+                self.api(&format!("{}/{route}", video_id(&d)?), Some(body)).await
+            }
+            "list_voices" | "install_voice" => {
+                let item = match d["language"].as_str() {
+                    Some("vi") => "vietnamese",
+                    Some("en") => "english",
+                    _ => return Err("Choose vi or en".into()),
+                };
+                if name == "install_voice" {
+                    return self.api("setup", Some(json!({"item":item}))).await;
+                }
+                self.api(&format!("narrators/{item}"), None).await
+            }
+            "list_templates" | "list_music" => {
+                let route = if name == "list_music" { "music" } else { "templates" };
+                let all = self.api(route, None).await?;
+                Ok(Value::Array(
+                    all.as_array()
+                        .into_iter()
+                        .flatten()
+                        .map(|t| {
+                            if route == "music" {
+                                json!({"code":t["code"],"name":t["name"],"duration":t["duration"]})
+                            } else {
+                                json!({"slug":t["slug"],"name":t["name"]})
+                            }
+                        })
+                        .collect(),
+                ))
+            }
+            "set_voice" | "set_music" | "update_script" | "apply_template" | "undo" | "redo" => {
+                let id = video_id(&d)?;
+                let (route, body) = match name {
+                    "set_voice" => ("narration", json!({"id":d["id"]})),
+                    "set_music" => {
+                        let code = d["code"].as_str().filter(|s| !s.is_empty()).ok_or("Missing track code")?;
+                        ("music", json!({"code":code}))
+                    }
+                    "update_script" => {
+                        if !d["base"].is_array()
+                            || !d["script"].as_array().is_some_and(|lines| lines.iter().all(Value::is_string))
+                        {
+                            return Err("Supply script and base arrays".into());
+                        }
+                        ("script", json!({"script":d["script"],"base":d["base"]}))
+                    }
+                    "apply_template" => {
+                        let slug = d["slug"].as_str().filter(|s| !s.is_empty()).ok_or("Missing template slug")?;
+                        if !self
+                            .api("templates", None)
+                            .await?
+                            .as_array()
+                            .is_some_and(|l| l.iter().any(|t| t["slug"] == slug))
+                        {
+                            return Err("Unknown template".into());
+                        }
+                        ("message", json!({"text":format!("#{slug}")}))
+                    }
+                    _ => ("timeline", json!({"do":name})),
+                };
+                let video = self.api(&format!("{id}/{route}"), Some(body)).await?;
+                Ok(self.summary(&video))
+            }
             "list_videos" => {
                 let mut l = self.api("videos", None).await?.as_array().cloned().unwrap_or_default();
                 l.sort_by(|a, b| {
@@ -298,6 +435,9 @@ impl ServerHandler for Server {
     ) -> Result<CallToolResponse, ErrorData> {
         let d = Value::Object(r.arguments.unwrap_or_default());
         Ok(match self.run(&r.name, d, "MCP").await {
+            Ok(Value::String(data)) if r.name == "get_frame" => {
+                CallToolResult::success(vec![ContentBlock::image(data, "image/jpeg")])
+            }
             Ok(v) => CallToolResult::success(vec![ContentBlock::text(serde_json::to_string_pretty(&v).unwrap())]),
             Err(e) => CallToolResult::error(vec![ContentBlock::text(e)]),
         }
@@ -312,12 +452,78 @@ mod tests {
     #[test]
     fn tools_are_valid() {
         let l = tools();
-        assert_eq!(l.len(), 13);
+        assert_eq!(l.len(), 26);
         assert!(JOBS.iter().skip(1).all(|(_, t)| l.iter().any(|x| x.name == *t)));
         assert!(
             video_id(&json!({"video": "v-a-2"})).is_ok()
                 && video_id(&json!({"video": "../x"})).is_err()
                 && video_id(&json!({})).is_err()
         );
+    }
+
+    #[tokio::test]
+    async fn studio_client_sees_images_and_sends_revisioned_commands() {
+        use axum::{Json, Router, routing::post};
+        use rmcp::{ServiceExt, transport::StreamableHttpClientTransport};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let app = Router::new()
+            .route_service("/mcp", open(reqwest::Client::new(), port, String::new()))
+            .route(
+                "/api/create",
+                post(|Json(body): Json<Value>| async move {
+                    assert!(matches!(body["aspect"].as_str(), Some("9x18" | "18x9")));
+                    Json(json!({"id":"demo","aspect":body["aspect"]}))
+                }),
+            )
+            .route(
+                "/api/demo/studio_frame",
+                post(|Json(body): Json<Value>| async move {
+                    assert_eq!(body, json!({"frame":30}));
+                    Json(json!("/9j/2Q=="))
+                }),
+            )
+            .route(
+                "/api/demo/studio_edit",
+                post(|Json(body): Json<Value>| async move {
+                    assert_eq!(body, json!({"base":4,"commands":[{"do":"split","id":"i2","at":30}]}));
+                    Json(json!("Done"))
+                }),
+            )
+            .route(
+                "/api/demo/narration",
+                post(|Json(body): Json<Value>| async move {
+                    assert_eq!(body, json!({"id":"free"}));
+                    Json(json!({"id":"demo","language":"vi","silent":false}))
+                }),
+            );
+        let task = tokio::spawn(async move {
+            axum::serve(listener, app).await.unwrap();
+        });
+        let client =
+            ().serve(StreamableHttpClientTransport::from_uri(format!("http://127.0.0.1:{port}/mcp"))).await.unwrap();
+        let call = |name: &'static str, args: Value| {
+            CallToolRequestParams::new(name).with_arguments(args.as_object().unwrap().clone())
+        };
+        for ratio in ["18:9", "9:18"] {
+            let args = json!({"idea":"Test","aspect_ratio":ratio,"start":false});
+            let video = client.call_tool(call("create_video", args)).await.unwrap();
+            let reply: Value = serde_json::from_str(&video.content[0].as_text().unwrap().text).unwrap();
+            assert_eq!(reply["aspect_ratio"], ratio);
+        }
+        let frame = client.call_tool(call("get_frame", json!({"video":"demo","frame":30}))).await.unwrap();
+        assert_eq!(frame.content[0].as_image().unwrap().mime_type, "image/jpeg");
+        let edit = client
+            .call_tool(call(
+                "edit_timeline",
+                json!({"video":"demo","base":4,"operations":[{"do":"split","id":"i2","at":30}]}),
+            ))
+            .await
+            .unwrap();
+        assert!(edit.content[0].as_text().unwrap().text.contains("Done"));
+        let voice = client.call_tool(call("set_voice", json!({"video":"demo","id":"free"}))).await.unwrap();
+        let report: Value = serde_json::from_str(&voice.content[0].as_text().unwrap().text).unwrap();
+        assert_eq!(report["silent"], false);
+        task.abort();
     }
 }

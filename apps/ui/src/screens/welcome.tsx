@@ -10,7 +10,7 @@ import { TemplatePicture } from "@/parts/template-picture"
 import { Effect } from "@/parts/effect"
 import { Icon } from "@/parts/icon"
 import { Logo } from "@/parts/logo"
-import { VoiceBars, VoiceCard } from "@/parts/voice-gallery"
+import { VoiceBars, VoiceCard, VoicePack, hasVietnameseVoice, vietnameseNarrator } from "@/parts/voice-gallery"
 import { AgentList, ItemList, hasEnglishVoice, stillMissing, KeyInput, useMachineCheck } from "@/parts/setup"
 import { changeLang, LANGUAGES } from "./settings"
 import { EXAMPLES } from "./start"
@@ -55,11 +55,14 @@ function Stage({ look, looks, agent, voice, part, idea }: { look?: Template; loo
 
 export function WelcomeScreen() {
   const check = useMachineCheck(), { c, version: busy, probe, install, runInstall } = check, all = useStore((s) => s.templates), [step, setStep] = useState(0), [slug, setSlug] = useState<string | null>(null), [idea, setIdea] = useState(EXAMPLES[0]!), [own, setOwn] = useState(""), [counted, setCounted] = useState<boolean | null>(null)
-  const { voices } = useVoices(), sample = useSample(), body = useRef<HTMLDivElement>(null), from = useRef(0), title = useRef<HTMLHeadingElement>(null)
+  const [selectedLanguage, setLanguage] = useState<string>()
+  const language = selectedLanguage ?? (c && hasVietnameseVoice(c) && !hasEnglishVoice(c) ? "vi" : LANG)
+  const vi = language === "vi"
+  const { voices, load, error } = useVoices(), sample = useSample(), body = useRef<HTMLDivElement>(null), from = useRef(0), title = useRef<HTMLHeadingElement>(null)
   useEffect(() => { void loadTemplates() }, [])
   const looks = LOOKS.map((k) => all.find((m) => m.slug === k && !m.own)).filter((m): m is Template => !!m), look = looks.find((m) => m.slug === slug)
-  const agent = c?.agents.find((a) => a.id === c.agent && a.signed_in && !a.unchecked), missing = c ? stillMissing(c) : [], ready = !!c && hasEnglishVoice(c), voice = ready ? voices?.find((v) => v.id === c.english_voice && !v.other) : undefined
-  const free = englishOnly(voices ?? []).filter((v) => v.machine), offered = [...(voice && !voice.machine ? [voice] : []), ...free].slice(0, 6)
+  const agent = c?.agents.find((a) => a.id === c.agent && a.signed_in && !a.unchecked), missing = c ? stillMissing(c) : [], ready = !!c && (vi ? hasVietnameseVoice(c) : hasEnglishVoice(c)), english = voices?.find((v) => v.id === c?.english_voice && !v.other), voice = ready ? (vi ? vietnameseNarrator : english) : undefined
+  const free = englishOnly(voices ?? []).filter((v) => v.machine), offered = [...(english ? [english] : []), ...free.filter((v) => v.id !== english?.id)].slice(0, 6)
   const move = (to: number) => { sample.stop(); from.current = step; setStep(to) }
   useLayoutEffect(() => {
     const d = step > from.current ? 1 : -1
@@ -87,14 +90,18 @@ export function WelcomeScreen() {
             <div className="look-grid" role="group" aria-label={$t`Look`}>{looks.map((m) => <button type="button" key={m.slug} aria-pressed={m.slug === slug} onClick={() => setSlug(m.slug === slug ? null : m.slug)}><span><TemplatePicture m={m} i={1} /></span><b>{m.name}</b></button>)}</div>
             {next($t`Continue`, !!look, <button type="button" className="gh" onClick={() => { setSlug(null); move(2) }}>{$t`Let the agent choose`}</button>)}
           </> : step === 2 ? <>
-            {heading($t`Who makes your videos?`, $t`Use the AI subscription you already have, or pay as you go with an API key.`)}
+            {heading($t`Who makes your videos?`, $t`Install and sign in to the CLI for your chosen agent, or use an API key without a CLI.`)}
             {c ? <AgentList c={c} compact /> : wait}
             {next($t`Continue`, !!agent, !agent && <><button type="button" className="gh" disabled={busy} onClick={probe}>{busy ? $t`Checking` : $t`Check again`}</button>{later}</>)}
           </> : step === 3 ? <>
-            {heading($t`Choose your narrator`, $t`Free voices run right on this computer and download once.`)}
-            {!c ? wait : ready ? <ul className="voice-grid">{offered.map((v) => <VoiceCard key={v.id} v={v} chosen={v.id === c.english_voice} playing={sample.playing === v.id} part={sample.part} play={() => sample.toggle(v)} choose={() => void chooseVoice(v.id)} />)}</ul>
-              : <><div className="settingsBlock_"><ItemList ds={c.checks.filter((m) => m.id === "english")} install={install} work={runInstall} /></div><p className="or">{$t`Or use your ElevenLabs key`}</p><KeyInput /></>}
-            {c && c.checks.some((m) => m.id === "vietnamese" && !m.installed) && <><p className="or">{$t`Making videos in Vietnamese? Add this voice too. It is optional`}</p><div className="settingsBlock_"><ItemList ds={c.checks.filter((m) => m.id === "vietnamese")} install={install} work={runInstall} /></div></>}
+            {heading($t`Choose your narrator`, $t`Set up a free voice for each language. Your video follows the language of your idea.`)}
+            <div className="voiceLanguages"><SegmentedControl aria-label={$t`Video language`} options={LANGUAGES} value={language} onValueChange={(value) => { sample.stop(); setLanguage(value) }} /></div>
+            {!c ? wait : <>
+              <VoicePack c={c} vietnamese={vi} install={install} runInstall={runInstall} />
+              {!vi && (ready ? error ? <div role="alert">{error} <button type="button" className="sub sm" onClick={load}>{$t`Try again`}</button></div> : !voices ? wait :
+                <ul className="voice-grid">{offered.map((v) => <VoiceCard key={v.id} v={v} chosen={v.id === c.english_voice} playing={sample.playing === v.id} part={sample.part} play={() => sample.toggle(v)} choose={() => void chooseVoice(v.id)} />)}</ul>
+                : <><p className="or">{$t`Or use your ElevenLabs key`}</p><KeyInput done={load} /></>)}
+            </>}
             {next($t`Continue`, !!voice, !voice && later)}
           </> : <>
             {heading($t`What is your first video about?`, $t`Nothing runs until you press Start on the next screen.`)}

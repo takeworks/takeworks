@@ -23,9 +23,9 @@ export function QuotaButton({ video, running }: { video?: string; running?: bool
   const mouse = { onPointerEnter: (e: React.PointerEvent) => { if (e.pointerType === "mouse") cheap(true, 90) }, onPointerLeave: (e: React.PointerEvent) => { if (e.pointerType === "mouse") cheap(false, 180) } }
   useEffect(() => () => clearTimeout(timer.current), [])
   useEffect(() => { if (!running && !open) return; const h = setInterval(() => setPace((n) => n + 1), 60_000); return () => clearInterval(h) }, [running, open])
-  const k = `${open}${running}${pace}`, h = useQuota(a?.id, k), n0 = useContextUse(video, k), sceneLink: ContextUse | null = n0?.agent === a?.id ? n0 : null
+  const k = `${open}${running}${pace}`, h = useQuota(a && ["codex", "claude", "agy"].includes(a.id) ? a.id : undefined, k), n0 = useContextUse(video, k), sceneLink: ContextUse | null = n0?.agent === a?.id ? n0 : null
   const cost = useStore((s) => (video && s.p?.id === video ? s.p.cost : 0) || 0)
-  if (!a) return null
+  if (!a || ["byok", "grok", "cursor"].includes(a.id)) return null
   const K = limitsOf(h, a.model || a.default_model), ended = almostOut(K), lying = K.find((x) => x.window === "5h") ?? K[0], api = a.id === "api"
   if (api && !video) return null
   const L = [...(video ? [{ part: sceneLink ? contextPart(sceneLink) : 0, needs: !!sceneLink && contextPart(sceneLink) >= 80 }] : []), ...(lying || !video ? [{ part: lying ? 100 - remaining(lying) : 0, needs: !!lying && remaining(lying) < 20 }] : [])]

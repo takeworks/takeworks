@@ -540,7 +540,12 @@ impl Maker {
         let about = |words: &str| Regex::new(words).is_ok_and(|words| words.is_match(&words_of_all));
         let (mut voices, mut tracks) = (Vec::new(), Vec::new());
         let asks_music = about("nhạc|music|song|bài hát|soundtrack");
-        if !video.is_cut && !video.is_beat && !video.recorded && about("giọng|voice|narrat") {
+        let asks_voice = !video.is_cut
+            && !video.is_beat
+            && !video.recorded
+            && !video.voice_swapped
+            && about("giọng|thuyết minh|lời đọc|đọc lời|voice|narrat");
+        if asks_voice {
             voices = self.desk.host.voices(video.language().is_english()).await.unwrap_or_default();
             voices.truncate(40);
         }
@@ -582,11 +587,15 @@ impl Maker {
                 ("edit_visuals", "Change scenes, colours, movement, words on screen, captions, sound effects.".into()),
                 ("find_sources_tool", "Look something up online. Write what to look up in one sentence.".into()),
             ]);
-            if !voices.is_empty() {
-                let free = if has_free_voice { ", or \"free\" for the free voice on this computer" } else { "" };
+            if asks_voice && (has_free_voice || !voices.is_empty()) {
+                let free = if has_free_voice {
+                    ", or \"free\" for the free Vietnamese voice on this computer (use this when enabling narration without a specific name)"
+                } else {
+                    ""
+                };
                 tools.push((
                     "change_voice",
-                    format!("Change WHO reads. Write the id of the best voice{free}. Voices: {}", json!(voices)),
+                    format!("Enable narration even for a silent video, change who reads, or use \"off\" to disable narration. Write the id of the best voice{free}. Voices: {}", json!(voices)),
                 ));
             }
             if asks_music {
@@ -636,7 +645,8 @@ JSON: keys are tool names, values are strings: the part of the request meant for
         if let Some(taste) = chosen.remove("remember") {
             self.offer_to_remember(message, taste.as_str().unwrap_or_default());
         }
-        let is_voice = |id: &str| voices.iter().any(|voice| voice.id == id) || id == "free" && has_free_voice;
+        let is_voice =
+            |id: &str| id == "off" || voices.iter().any(|voice| voice.id == id) || id == "free" && has_free_voice;
         let is_music = |code: &str| code == "auto" || is_mood(code) || tracks.iter().any(|track| track.code == code);
         let keeps = |name: &str, fits: &dyn Fn(&str) -> bool| chosen.get(name).and_then(Value::as_str).is_none_or(fits);
         let (keeps_voice, keeps_music) = (keeps("change_voice", &is_voice), keeps("change_music", &is_music));

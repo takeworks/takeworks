@@ -41,13 +41,19 @@ pub enum AgentId {
     Claude,
     /// Google Antigravity.
     Agy,
+    /// Grok Build CLI.
+    Grok,
+    /// Cursor Agent CLI.
+    Cursor,
+    /// A user-defined OpenAI-compatible endpoint.
+    Byok,
     /// The user's own OpenRouter key.
     Api,
 }
 
 impl AgentId {
     /// Every agent, in the order the UI shows them.
-    pub const ALL: [Self; 4] = [Self::Codex, Self::Claude, Self::Agy, Self::Api];
+    pub const ALL: [Self; 7] = [Self::Codex, Self::Claude, Self::Agy, Self::Grok, Self::Cursor, Self::Api, Self::Byok];
 
     /// The agent with this id.
     pub fn parse(id: &str) -> Option<Self> {
@@ -60,8 +66,21 @@ impl AgentId {
             Self::Codex => "codex",
             Self::Claude => "claude",
             Self::Agy => "agy",
+            Self::Grok => "grok",
+            Self::Cursor => "cursor",
+            Self::Byok => "byok",
             Self::Api => "api",
         }
+    }
+
+    /// Command to launch, distinct from the Cursor desktop editor.
+    pub fn program(self) -> &'static str {
+        if self == Self::Cursor { "cursor-agent" } else { self.id() }
+    }
+
+    /// Whether the app runs its own HTTP agent.
+    pub fn is_api(self) -> bool {
+        matches!(self, Self::Api | Self::Byok)
     }
 
     /// Name shown to the user.
@@ -70,6 +89,9 @@ impl AgentId {
             Self::Codex => "Codex",
             Self::Claude => "Claude Code",
             Self::Agy => "Antigravity",
+            Self::Grok => "Grok Build",
+            Self::Cursor => "Cursor",
+            Self::Byok => "OpenAI-compatible",
             Self::Api => "API key",
         }
     }

@@ -132,6 +132,7 @@ impl Maker {
                 Ok(())
             }
             "project" => self.move_to_project(&text(input, "project")).await,
+            "narration" => self.narration(input).await,
             "eleven_voice" => self.choose_voice(input).await,
             "music" => self.choose_music(input).await,
             "citations" => {
@@ -621,6 +622,57 @@ impl Maker {
             return refuse("No such project");
         }
         self.production.change(|video| video.project = project);
+        Ok(())
+    }
+
+    /// None turns speech off. A local choice must also override the project's paid voice.
+    pub(super) fn set_local_narration(&self, id: Option<&str>) {
+        self.production.change(|video| {
+            video.silent = id.is_none();
+            if let Some(id) = id {
+                video.eleven_voice = None;
+                if video.language().is_english() {
+                    video.english_voice = Some(id.to_owned());
+                }
+            }
+            if let Some(style) = &mut video.style {
+                style.voice_set = true;
+            }
+            for (tool, step) in &mut video.chosen_tools {
+                if *step == StepName::Voice {
+                    *tool = if video.silent { "no_voice" } else { "record_voice_tool" }.into();
+                }
+            }
+            if video.steps.is_done(StepName::Visuals) {
+                video.must_retime = true;
+                reset(video, &[StepName::Visuals]);
+            }
+            reset(video, &SOUND);
+        });
+    }
+
+    async fn narration(&self, input: &Value) -> Result<()> {
+        self.refuse_while_running("The agent is working. Change the voice when it's done")?;
+        let video = self.video();
+        if video.by_hand || video.recorded || video.voice_swapped || video.is_cut || video.is_beat {
+            return refuse("Only scripted videos support narration changes");
+        }
+        if video.waiting.is_some() || video.request.is_some() || video.review.is_some() {
+            return refuse("Waiting for an answer in the app");
+        }
+        if !video.steps.is_done(StepName::Script) {
+            return refuse("The script has to be there first");
+        }
+        let id = text(input, "id");
+        if id == "off" {
+            self.set_local_narration(None);
+        } else {
+            self.change_narrator(&id).await?;
+            if self.production.read(|v| v.request.is_some()) {
+                return Ok(());
+            }
+        }
+        self.start();
         Ok(())
     }
 
