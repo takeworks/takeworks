@@ -4,6 +4,7 @@
 //! agent: every function returns text.
 
 mod arrange;
+mod brand;
 mod draw;
 mod footage;
 mod frame;
@@ -21,6 +22,7 @@ use takeworks_library::{Library, Template};
 use takeworks_video::{Language, Video, Videos};
 
 pub use arrange::{arrange, cut_scenes};
+pub use brand::{missing as missing_brand_assets, note as brand_note};
 pub use draw::{IMAGE_RULE, PHOTO_COMMAND, SATELLITE_NOTE, SILENT_NOTE, draw, keep_locked, talk};
 pub use footage::{FOOTAGE_RULES, choose_footage, describe_footage, list_footage, place_clip};
 pub use mentions::{MentionScope, Mentionable, add_documents, describe_mentions, find_mentions, place_references};

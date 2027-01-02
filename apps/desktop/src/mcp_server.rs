@@ -51,7 +51,7 @@ fn tool(name: &'static str, description: &'static str, input: Value, required: &
 
 fn tools() -> Vec<Tool> {
     let v = || json!({"type": "string", "description": "Video id from list_videos or create_video"});
-    let instructions = |s: &str| json!({"type": "string", "description": s, "maxLength": 2000});
+    let instructions = |s: &str| json!({"type": "string", "description": s, "maxLength": 4000});
     vec![
         tool(
             "get_timeline",
@@ -149,6 +149,28 @@ fn tools() -> Vec<Tool> {
                 "seconds": {"type": "number", "minimum": 5, "maximum": 600, "description": "Target length in seconds. For a silent video (voice=false) the spare time is spread over the pauses between lines."}
             }),
             &["idea"],
+            false,
+        ),
+        tool(
+            "add_footage",
+            "Add a file on this computer to a video, a project or the whole library: a clip, picture or song, or a project's brand (logo-light, logo-dark, font-headline, font-text, font-code, reference). Give an absolute path to a normal file: links and folders are refused. A folder TakeWorks has not read before needs the person's yes in the app; pass a video so TakeWorks can ask them.",
+            json!({
+                "path": {"type": "string", "description": "Absolute path of a file on this computer", "maxLength": 4096},
+                "video": v(),
+                "project": {"type": "string", "description": "Project id from list_projects"},
+                "role": {"type": "string", "enum": ["clip", "picture", "song", "logo-light", "logo-dark", "font-headline", "font-text", "font-code", "reference"], "description": "What the file is for. Left out, it follows from the file's kind and extension."}
+            }),
+            &["path"],
+            false,
+        ),
+        tool(
+            "use_recording",
+            "Use a finished voice file on this computer as the narration of a built Vietnamese video. TakeWorks listens to it, matches it with the script lines and times the scenes to it.",
+            json!({
+                "video": v(),
+                "path": {"type": "string", "description": "Absolute path of an audio or video file", "maxLength": 4096}
+            }),
+            &["video", "path"],
             false,
         ),
         tool(
@@ -397,6 +419,26 @@ impl Server {
                     .unwrap_or_default()
             )),
             "get_video" => Ok(self.summary(&self.api(video_id(&d)?, None).await?)),
+            "add_footage" => {
+                let path = d["path"].as_str().map(str::trim).filter(|path| !path.is_empty()).ok_or("path is empty")?;
+                let mut v = json!({"path": path});
+                if d["video"].as_str().is_some_and(|id| !id.is_empty()) {
+                    v["video"] = json!(video_id(&d)?);
+                }
+                if let Some(project) = d["project"].as_str().filter(|project| !project.is_empty()) {
+                    v["project"] = json!(project);
+                }
+                if let Some(role) = d["role"].as_str().filter(|role| !role.is_empty()) {
+                    v["role"] = json!(role);
+                }
+                self.api("footage-path", Some(v)).await
+            }
+            "use_recording" => {
+                let path = d["path"].as_str().map(str::trim).filter(|path| !path.is_empty()).ok_or("path is empty")?;
+                let id = video_id(&d)?;
+                let answer = self.api("use-recording", Some(json!({"video": id, "path": path}))).await?;
+                Ok(self.summary(&answer))
+            }
             "create_video" => {
                 let y = d["idea"].as_str().map(str::trim).filter(|s| !s.is_empty()).ok_or("idea is empty")?;
                 let mut v = json!({"idea": y, "mode": "together", "project": d["project"], "outside": caller, "running": d["start"] != false});
@@ -474,7 +516,7 @@ mod tests {
     #[test]
     fn tools_are_valid() {
         let l = tools();
-        assert_eq!(l.len(), 26);
+        assert_eq!(l.len(), 28);
         assert!(JOBS.iter().skip(1).all(|(_, t)| l.iter().any(|x| x.name == *t)));
         assert!(
             video_id(&json!({"video": "v-a-2"})).is_ok()
@@ -517,6 +559,22 @@ mod tests {
                 post(|Json(body): Json<Value>| async move {
                     assert_eq!(body, json!({"id":"free"}));
                     Json(json!({"id":"demo","language":"vi","silent":false}))
+                }),
+            )
+            .route(
+                "/api/footage-path",
+                post(|Json(body): Json<Value>| async move {
+                    assert_eq!(body["path"], "/tmp/logo.svg");
+                    assert_eq!(body["video"], "demo");
+                    assert_eq!(body["role"], "logo-light");
+                    Json(json!({"name": "logo-light.svg", "file": "a.svg"}))
+                }),
+            )
+            .route(
+                "/api/use-recording",
+                post(|Json(body): Json<Value>| async move {
+                    assert_eq!(body, json!({"video": "demo", "path": "/tmp/voice.m4a"}));
+                    Json(json!({"id": "demo", "status": "working", "jobs": [], "steps": {}, "name": "Demo", "aspect": "9x16"}))
                 }),
             )
             .route(
@@ -572,6 +630,14 @@ mod tests {
         assert_eq!(listed["voices"][0]["about"], "female, American");
         assert_eq!(listed["voices"][1]["paid"], true);
         assert_eq!(listed["voices"][1]["about"], "male, American");
+        let added = client
+            .call_tool(call("add_footage", json!({"path":"/tmp/logo.svg","video":"demo","role":"logo-light"})))
+            .await
+            .unwrap();
+        assert!(added.content[0].as_text().unwrap().text.contains("logo-light.svg"));
+        let recording =
+            client.call_tool(call("use_recording", json!({"video":"demo","path":"/tmp/voice.m4a"}))).await.unwrap();
+        assert!(recording.content[0].as_text().unwrap().text.contains("demo"));
         task.abort();
     }
 }

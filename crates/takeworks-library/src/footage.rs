@@ -420,6 +420,36 @@ impl Library {
         self.user.join(layout::FOOTAGE)
     }
 
+    /// Folders the user said yes to reading files from, besides linked folders and the library itself.
+    pub fn allowed_folders(&self) -> Result<Vec<PathBuf>> {
+        store::read_or_default(&self.footage_folder().join("allowed.json"))
+    }
+
+    /// Remembers that the user allows reading files from this folder.
+    pub fn allow_folder(&self, folder: &Path) -> Result<()> {
+        let folder = folder.canonicalize().unwrap_or_else(|_| folder.to_path_buf());
+        let _turn = self.write_turn();
+        let mut all = self.allowed_folders()?;
+        if !all.contains(&folder) {
+            all.push(folder);
+            store::write_json(&self.footage_folder().join("allowed.json"), &all)?;
+        }
+        Ok(())
+    }
+
+    /// Whether the app may read this file without asking the user: it is in the library, in a linked folder, or in a
+    /// folder the user allowed.
+    pub fn may_read(&self, file: &Path) -> Result<bool> {
+        let Some(folder) = file.parent().and_then(|folder| folder.canonicalize().ok()) else { return Ok(false) };
+        let library = self.user.canonicalize().unwrap_or_else(|_| self.user.clone());
+        if folder.starts_with(&library) {
+            return Ok(true);
+        }
+        let linked = self.linked_folders()?.into_iter().map(|folder| folder.path);
+        let allowed = self.allowed_folders()?;
+        Ok(linked.chain(allowed).any(|base| base.canonicalize().is_ok_and(|base| folder.starts_with(base))))
+    }
+
     fn save_footage(&self, all: &[Footage]) -> Result<()> {
         store::write_json(&self.footage_folder().join("library.json"), &all)
     }

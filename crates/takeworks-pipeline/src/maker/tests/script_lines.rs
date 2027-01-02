@@ -75,3 +75,59 @@ async fn a_script_change_while_drawing_stops_the_build_and_starts_again_with_the
     assert!(video.error.is_none(), "{:?}", video.error);
     assert!(video.steps.is_done(StepName::Export), "the build went on to the end: {:?}", video.steps);
 }
+
+#[tokio::test]
+async fn a_brand_puts_its_files_next_to_the_page_and_asks_once_about_what_is_missing() {
+    use takeworks_library::{Brand, BrandColor, BrandFile, BrandFont};
+    let studio = Studio::open();
+    let edit = takeworks_library::ProjectEdit { name: Some("p1".into()), ..Default::default() };
+    let project =
+        studio.desk.library.save_project(&edit, || Ok::<_, takeworks_library::Error>(Default::default())).unwrap();
+    let folder = studio.path(&format!("library/brand/{}", project.id));
+    fs::create_dir_all(folder.join("files")).unwrap();
+    let svg = "<svg viewBox=\"0 0 10 10\"><path d=\"M0 0h10v10H0z\"/></svg>";
+    fs::write(folder.join("files/a.svg"), svg).unwrap();
+    fs::write(folder.join("files/b.ttf"), b"font bytes").unwrap();
+    let brand = Brand {
+        logo_light: Some(BrandFile { name: "logo-light.svg".into(), file: "a.svg".into(), size: svg.len() as u64 }),
+        fonts: vec![BrandFont {
+            file: BrandFile { name: "Acme Sans.ttf".into(), file: "b.ttf".into(), size: 10 },
+            role: "headline".into(),
+            family: "Acme Sans".into(),
+        }],
+        colors: vec![BrandColor { name: "Navy".into(), value: "#0B1F3A".into(), role: "background".into() }],
+        rules: vec!["never mirror the logo".into()],
+        ..Brand::default()
+    };
+    fs::write(folder.join("brand.json"), serde_json::to_string(&brand).unwrap()).unwrap();
+    let maker = studio
+        .new_video(|new| {
+            new.idea = "A promo with our logo in the font Missing Type".into();
+            new.project = Some(project.id.clone());
+        })
+        .await;
+    let video = studio.finish(&maker).await;
+    assert!(video.error.is_none(), "{:?}", video.error);
+    // the real files are next to the page, under the names the prompt speaks of
+    let web = maker.production.folder().join("web");
+    assert_eq!(fs::read_to_string(web.join("brand/logo-light.svg")).unwrap(), svg);
+    assert_eq!(fs::read(web.join("brand/Acme Sans.ttf")).unwrap(), b"font bytes");
+    // the drawing prompt told the agent to use them as they are
+    let prompt = fs::read_to_string(studio.path("rules/003/asked")).unwrap();
+    assert!(prompt.contains("brand/logo-light.svg") && prompt.contains(svg), "{prompt}");
+    assert!(
+        prompt.contains("@font-face { font-family: \"Acme Sans\"; src: url(\"brand/Acme Sans.ttf\"); }"),
+        "{prompt}"
+    );
+    assert!(prompt.contains("Navy #0B1F3A (background)") && prompt.contains("never mirror the logo"), "{prompt}");
+    assert!(prompt.contains("the font missing type"), "{prompt}");
+    // the person was told before drawing, not after
+    assert!(
+        video
+            .messages
+            .iter()
+            .any(|message| message.text.contains("the font missing type") && message.text.contains("substitute")),
+        "{:?}",
+        video.messages.iter().map(|m| &m.text).collect::<Vec<_>>()
+    );
+}

@@ -103,12 +103,60 @@ impl Maker {
         if self.production.read(|video| video.is_cut) {
             return self.rules_for_a_cut();
         }
+        self.ask_about_missing_brand().await?;
         if self.look_kit().await? != Some(Kit::Paintings) {
             self.prepare_launch_kit().await?;
         }
         let idea = self.production.read(|video| video.shown_idea().to_owned());
         let footage = self.prepare_footage(&idea, false).await?;
         self.with_studio(move |studio, video| Ok(prompts::draw(studio, video, &footage))).await
+    }
+
+    /// Before drawing, says once what the request names that the project's brand does not have. The drawing goes on
+    /// with a substitute, and the person can add the real font or artwork and draw again.
+    async fn ask_about_missing_brand(&self) -> Result<()> {
+        if self.production.read(|video| video.brand_asked) {
+            return Ok(());
+        }
+        let missing = self.with_studio(|studio, video| Ok(prompts::missing_brand_assets(studio, video))).await?;
+        if missing.is_empty() {
+            return Ok(());
+        }
+        self.production.change(|video| video.brand_asked = true);
+        let list = missing.join(", ");
+        let is_english = self.production.read(|video| video.talk_language(self.app_language()).is_english());
+        self.say(if is_english {
+            format!(
+                "Your request mentions {list}, but this project's brand does not have it yet. Add it to the project's brand in TakeWorks and draw again; for now I'll go on with the closest substitute."
+            )
+        } else {
+            format!(
+                "Yêu cầu của bạn nhắc đến {list}, nhưng brand của dự án chưa có. Hãy thêm vào brand của dự án trong TakeWorks rồi vẽ lại; còn bây giờ mình sẽ dùng thứ gần giống nhất."
+            )
+        });
+        Ok(())
+    }
+
+    /// Copies the project's brand files next to the page, under the names the drawing prompt speaks of.
+    fn copy_brand(&self, web: &std::path::Path) -> Result<()> {
+        let Some(project) = self.production.read(|video| video.project.clone()).filter(|project| !project.is_empty())
+        else {
+            return Ok(());
+        };
+        let brand = self.desk.library.brand(&project)?;
+        if brand.is_empty() {
+            return Ok(());
+        }
+        let folder = web.join("brand");
+        fs::create_dir_all(&folder)?;
+        for file in brand.files() {
+            let source = self.desk.library.brand_file(&project, &file.file);
+            let target = folder.join(&file.name);
+            if source.is_file() && fs::read(&source).ok() != fs::read(&target).ok() {
+                fs::copy(&source, &target)?;
+            }
+        }
+        Ok(())
     }
 
     /// Photographs the page of a product once, and adds the launch scenes when there are enough pictures.
@@ -146,6 +194,7 @@ impl Maker {
         let agent = self.agent()?;
         let web = self.production.web();
         fs::create_dir_all(&web)?;
+        self.copy_brand(&web)?;
         self.choose_session(agent, &web).await?;
         fs::write(web.join("effects.md"), self.desk.places.sound_effects()?.guide())?;
         let has_times = self.production.read(|video| video.duration > 0.0 && !video.sentences.is_empty());

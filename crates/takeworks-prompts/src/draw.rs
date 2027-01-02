@@ -126,7 +126,7 @@ Sound effects
 - Photograph the middle of every large-word screen and every scene. Check: does each screen make sense alone, do words cover a face, is the emphasised word the one that carries the meaning, does the painting fit the words, do neighbouring scenes differ? Fix and photograph those places again. One or two rounds is enough.
 {closing}"##
     );
-    text + &asked_before(video)
+    text + &crate::brand::note(studio, video) + &asked_before(video)
 }
 
 /// How to draw a whole video. `footage_note` says which of the user's files were made ready for it.
@@ -186,6 +186,7 @@ Sound effects
         if video.use_3d { SOLIDS } else { "" }.to_owned(),
         format!("\n\nLANGUAGE: every caption and word on screen is in {language}."),
         templates::look_brief(studio, video),
+        crate::brand::note(studio, video),
         asked_before(video),
     ]
     .concat()
