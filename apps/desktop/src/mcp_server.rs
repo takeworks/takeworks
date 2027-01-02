@@ -51,18 +51,18 @@ fn tool(name: &'static str, description: &'static str, input: Value, required: &
 
 fn tools() -> Vec<Tool> {
     let v = || json!({"type": "string", "description": "Video id from list_videos or create_video"});
-    let instructions = |s: &str| json!({"type": "string", "description": s, "maxLength": 2000});
+    let instructions = |s: &str| json!({"type": "string", "description": s, "maxLength": 4000});
     vec![
         tool(
             "get_timeline",
-            "Read the Studio revision, items with absolute frames and keys, available media and sounds. Frame numbers start at zero.",
+            "Read the Studio revision, items with absolute frames and keys, available media and sounds. Frame numbers start at zero. Available once build_visuals is done; if the scenes are not read yet, call check_video first.",
             json!({"video":v()}),
             &["video"],
             true,
         ),
         tool(
             "get_frame",
-            "Render a Studio frame as JPEG. Use a zero-based frame below the timeline length.",
+            "Render a Studio frame as JPEG. Use a zero-based frame below the timeline length. Available once build_visuals is done; if the scenes are not read yet, call check_video first.",
             json!({"video":v(),"frame":{"type":"integer","minimum":0,"maximum":4294967295u32}}),
             &["video", "frame"],
             true,
@@ -78,7 +78,7 @@ fn tools() -> Vec<Tool> {
         tool("redo", "Redo the last undone Studio timeline edit.", json!({"video":v()}), &["video"], false),
         tool(
             "list_voices",
-            "List voice IDs and local pack status for a language.",
+            "List voice IDs, engines (free local voice and ElevenLabs), readiness and local pack status for a language. Voices with paid=true need an ElevenLabs key the user adds in Settings; without one, engines tells how to turn it on.",
             json!({"language":{"enum":["vi","en"],"type":"string"}}),
             &["language"],
             true,
@@ -144,9 +144,33 @@ fn tools() -> Vec<Tool> {
                 "aspect_ratio": {"type": "string", "enum": Frame::ALL.map(Frame::ratio), "description": "Frame of the video. Default 9:16, or what the idea asks for."},
                 "find_sources": {"type": "boolean", "description": "Research the web first. Leave out to let TakeWorks decide."},
                 "voice": {"type": "boolean", "description": "false makes a video with text and music only. Default true."},
-                "start": {"type": "boolean", "description": "false creates the video without doing anything yet. Default true."}
+                "start": {"type": "boolean", "description": "false creates the video without doing anything yet. Default true."},
+                "script": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 400}, "maxItems": 80, "description": "Exact narration or on-screen lines, in order. Kept word for word instead of being written by an agent."},
+                "seconds": {"type": "number", "minimum": 5, "maximum": 600, "description": "Target length in seconds. For a silent video (voice=false) the spare time is spread over the pauses between lines."}
             }),
             &["idea"],
+            false,
+        ),
+        tool(
+            "add_footage",
+            "Add a file on this computer to a video, a project or the whole library: a clip, picture or song, or a project's brand (logo-light, logo-dark, font-headline, font-text, font-code, reference). Give an absolute path to a normal file: links and folders are refused. A folder TakeWorks has not read before needs the person's yes in the app; pass a video so TakeWorks can ask them.",
+            json!({
+                "path": {"type": "string", "description": "Absolute path of a file on this computer", "maxLength": 4096},
+                "video": v(),
+                "project": {"type": "string", "description": "Project id from list_projects"},
+                "role": {"type": "string", "enum": ["clip", "picture", "song", "logo-light", "logo-dark", "font-headline", "font-text", "font-code", "reference"], "description": "What the file is for. Left out, it follows from the file's kind and extension."}
+            }),
+            &["path"],
+            false,
+        ),
+        tool(
+            "use_recording",
+            "Use a finished voice file on this computer as the narration of a built Vietnamese video. TakeWorks listens to it, matches it with the script lines and times the scenes to it.",
+            json!({
+                "video": v(),
+                "path": {"type": "string", "description": "Absolute path of an audio or video file", "maxLength": 4096}
+            }),
+            &["video", "path"],
             false,
         ),
         tool(
@@ -342,7 +366,17 @@ impl Server {
                 if name == "install_voice" {
                     return self.api("setup", Some(json!({"item":item}))).await;
                 }
-                self.api(&format!("narrators/{item}"), None).await
+                let mut answer = self.api(&format!("narrators/{item}"), None).await?;
+                let english = item == "english";
+                if let Some(voices) = answer["voices"].as_array_mut() {
+                    for voice in voices {
+                        voice["paid"] = json!(voice["machine"] != true);
+                        if english && let Some(about) = voice["about"].as_str() {
+                            voice["about"] = json!(takeworks_narration::about_in_english(about));
+                        }
+                    }
+                }
+                Ok(answer)
             }
             "list_templates" | "list_music" => {
                 let route = if name == "list_music" { "music" } else { "templates" };
@@ -409,6 +443,26 @@ impl Server {
                     .unwrap_or_default()
             )),
             "get_video" => Ok(self.summary(&self.api(video_id(&d)?, None).await?)),
+            "add_footage" => {
+                let path = d["path"].as_str().map(str::trim).filter(|path| !path.is_empty()).ok_or("path is empty")?;
+                let mut v = json!({"path": path});
+                if d["video"].as_str().is_some_and(|id| !id.is_empty()) {
+                    v["video"] = json!(video_id(&d)?);
+                }
+                if let Some(project) = d["project"].as_str().filter(|project| !project.is_empty()) {
+                    v["project"] = json!(project);
+                }
+                if let Some(role) = d["role"].as_str().filter(|role| !role.is_empty()) {
+                    v["role"] = json!(role);
+                }
+                self.api("footage-path", Some(v)).await
+            }
+            "use_recording" => {
+                let path = d["path"].as_str().map(str::trim).filter(|path| !path.is_empty()).ok_or("path is empty")?;
+                let id = video_id(&d)?;
+                let answer = self.api("use-recording", Some(json!({"video": id, "path": path}))).await?;
+                Ok(self.summary(&answer))
+            }
             "create_video" => {
                 let y = d["idea"].as_str().map(str::trim).filter(|s| !s.is_empty()).ok_or("idea is empty")?;
                 let mut v = json!({"idea": y, "mode": "together", "project": d["project"], "outside": caller, "running": d["start"] != false});
@@ -418,6 +472,16 @@ impl Server {
                 if d["find_sources"].is_boolean() || d["voice"].is_boolean() {
                     v["choices"] =
                         json!({"find_sources_tool": d["find_sources"] != false, "voice": d["voice"] != false});
+                }
+                if let Some(lines) = d["script"].as_array() {
+                    let lines: Vec<&str> =
+                        lines.iter().filter_map(Value::as_str).map(str::trim).filter(|line| !line.is_empty()).collect();
+                    if !lines.is_empty() {
+                        v["script"] = json!(lines);
+                    }
+                }
+                if let Some(seconds) = d["seconds"].as_f64().filter(|seconds| (5.0..=600.0).contains(seconds)) {
+                    v["seconds"] = json!(seconds);
                 }
                 Ok(self.summary(&self.api("create", Some(v)).await?))
             }
@@ -487,7 +551,7 @@ mod tests {
     #[test]
     fn tools_are_valid() {
         let l = tools();
-        assert_eq!(l.len(), 27);
+        assert_eq!(l.len(), 29);
         assert!(JOBS.iter().skip(1).all(|(_, t)| l.iter().any(|x| x.name == *t)));
         assert!(
             video_id(&json!({"video": "v-a-2"})).is_ok()
@@ -538,6 +602,39 @@ mod tests {
                     assert_eq!(body, json!({"id":"free"}));
                     Json(json!({"id":"demo","language":"vi","silent":false}))
                 }),
+            )
+            .route(
+                "/api/footage-path",
+                post(|Json(body): Json<Value>| async move {
+                    assert_eq!(body["path"], "/tmp/logo.svg");
+                    assert_eq!(body["video"], "demo");
+                    assert_eq!(body["role"], "logo-light");
+                    Json(json!({"name": "logo-light.svg", "file": "a.svg"}))
+                }),
+            )
+            .route(
+                "/api/use-recording",
+                post(|Json(body): Json<Value>| async move {
+                    assert_eq!(body, json!({"video": "demo", "path": "/tmp/voice.m4a"}));
+                    Json(json!({"id": "demo", "status": "working", "jobs": [], "steps": {}, "name": "Demo", "aspect": "9x16"}))
+                }),
+            )
+            .route(
+                "/api/narrators/english",
+                axum::routing::get(|| async {
+                    Json(json!({
+                        "installed": true,
+                        "engines": [
+                            {"name": "kokoro", "ready": true, "paid": false},
+                            {"name": "elevenlabs", "ready": false, "paid": true,
+                                "why": "No API key. The user can add one in Settings."}
+                        ],
+                        "voices": [
+                            {"id": "kokoro:af_heart", "name": "Heart", "about": "nữ, giọng Mỹ", "machine": true},
+                            {"id": "JBFqnCBsd6RMkjVDRZzb", "name": "George", "about": "nam, giọng Mỹ", "machine": false}
+                        ]
+                    }))
+                }),
             );
         let task = tokio::spawn(async move {
             axum::serve(listener, app).await.unwrap();
@@ -572,6 +669,23 @@ mod tests {
         assert_eq!(vjson["ok"], true);
         assert!(vjson.get("strip_jpeg_base64").is_none(), "base64 blob is returned as an image content block");
         assert_eq!(verified.content[1].as_image().unwrap().mime_type, "image/jpeg");
+        let listed = client.call_tool(call("list_voices", json!({"language":"en"}))).await.unwrap();
+        let listed: Value = serde_json::from_str(&listed.content[0].as_text().unwrap().text).unwrap();
+        assert_eq!(listed["engines"][1]["name"], "elevenlabs");
+        assert_eq!(listed["engines"][1]["ready"], false);
+        assert!(listed["engines"][1]["why"].as_str().is_some_and(|why| why.contains("Settings")));
+        assert_eq!(listed["voices"][0]["paid"], false);
+        assert_eq!(listed["voices"][0]["about"], "female, American");
+        assert_eq!(listed["voices"][1]["paid"], true);
+        assert_eq!(listed["voices"][1]["about"], "male, American");
+        let added = client
+            .call_tool(call("add_footage", json!({"path":"/tmp/logo.svg","video":"demo","role":"logo-light"})))
+            .await
+            .unwrap();
+        assert!(added.content[0].as_text().unwrap().text.contains("logo-light.svg"));
+        let recording =
+            client.call_tool(call("use_recording", json!({"video":"demo","path":"/tmp/voice.m4a"}))).await.unwrap();
+        assert!(recording.content[0].as_text().unwrap().text.contains("demo"));
         task.abort();
     }
 }

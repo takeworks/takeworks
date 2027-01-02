@@ -89,6 +89,7 @@ impl Voices {
         } else {
             json!([{"id":"free","machine":true,"name":LocalVoice::narrator().name}])
         };
+        let has_key = self.key().is_some();
         let mut result = json!({"installed":installed});
         if let Some(key) = self.key() {
             match self.narrator.eleven.voices(&key).await {
@@ -100,6 +101,17 @@ impl Voices {
                 Err(_) => result["account_unavailable"] = json!(true),
             }
         }
+        let local = if english { "kokoro" } else { "vieneu" };
+        let eleven = if has_key {
+            json!({"name": "elevenlabs", "ready": true, "paid": true})
+        } else {
+            json!({"name": "elevenlabs", "ready": false, "paid": true,
+                "why": "No API key. The user can add one in Settings."})
+        };
+        result["engines"] = json!([
+            {"name": local, "ready": installed, "paid": false},
+            eleven,
+        ]);
         result["voices"] = voices;
         result
     }
@@ -192,6 +204,29 @@ fn has_program(name: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn narrators_say_how_to_turn_on_elevenlabs() {
+        let home = tempfile::tempdir().unwrap();
+        let narrator = Narrator {
+            recognizer: takeworks_speech::Recognizer::new([home.path().join("voices")]),
+            packs: Arc::new(Packs::new(home.path().join("voices"), None)),
+            program: home.path().join("takeworks-voice"),
+            eleven: takeworks_narration::ElevenLabs::new(None).unwrap(),
+        };
+        let camera = Camera { tools: home.path().join("tools"), sources: home.path().join("assets") };
+        let settings = Arc::new(SettingsFile::new(home.path().join("settings.json")));
+        let voices = Voices::new(narrator, camera, settings, home.path().join("keys.json"));
+        let english = voices.narrators(true).await;
+        let engines = english["engines"].as_array().unwrap();
+        assert_eq!((engines[0]["name"].as_str(), engines[0]["ready"].as_bool()), (Some("kokoro"), Some(false)));
+        assert_eq!((engines[1]["name"].as_str(), engines[1]["ready"].as_bool()), (Some("elevenlabs"), Some(false)));
+        assert!(engines[1]["why"].as_str().is_some_and(|why| why.contains("Settings")), "{english}");
+        assert!(!english.to_string().contains("ELEVENLABS_API_KEY"));
+        let vietnamese = voices.narrators(false).await;
+        assert_eq!(vietnamese["engines"][0]["name"], "vieneu");
+        assert_eq!(vietnamese["engines"][1]["name"], "elevenlabs");
+    }
 
     #[test]
     fn a_paid_voice_needs_a_key() {

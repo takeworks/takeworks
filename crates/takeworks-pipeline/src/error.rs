@@ -37,7 +37,9 @@ pub enum Error {
     NoReview,
     #[error("The agent couldn’t draw the demo frames. Try again")]
     NoDemo,
-    #[error("This computer can’t capture demo frames yet")]
+    #[error(
+        "The program that captures frames is missing. Install TakeWorks again, or check that antivirus did not remove it"
+    )]
     NoCamera,
     /// Something the user cannot do right now. The words say why.
     #[error("{0}")]
@@ -50,6 +52,8 @@ pub enum Error {
     PackageRunning,
     #[error("No sources found")]
     NoSources,
+    #[error("The script came back without a title line. Try again")]
+    NoTitleLine,
     #[error("The script came back incomplete. Try again")]
     ShortNarration,
     #[error("The number of lines doesn't match the recording")]

@@ -13,6 +13,7 @@
 //! # Ok::<(), takeworks_library::Error>(())
 //! ```
 
+mod brand;
 mod clicks;
 mod colours;
 mod community;
@@ -45,6 +46,7 @@ use std::{
     sync::{Mutex, MutexGuard, PoisonError},
 };
 
+pub use brand::{Brand, BrandColor, BrandFile, BrandFont, BrandPicture, BrandRole, family_name};
 pub use clicks::FootageClick;
 pub use colours::colour_options;
 pub use community::{Community, CommunityTemplate, pack_on_site};

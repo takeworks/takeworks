@@ -45,6 +45,8 @@ pub(crate) struct Settings {
     pub reverb: Option<f64>,
     /// Music that is composed for the video.
     pub score: Option<Score>,
+    /// Length asked for, in seconds, for a video nobody reads aloud.
+    seconds: Option<f64>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -142,8 +144,8 @@ pub fn build_voice(video: &Path, is_silent: bool) -> Result<(f64, Vec<Voice>)> {
     };
     let half = settings.follows_beat().then_some(beat / 2.0).filter(|half| *half > 0.0);
     let mut at = half.unwrap_or(BEFORE);
-    let mut track = vec![0.0; (at * RATE) as usize];
-    let mut spoken = Vec::new();
+    let mut ready: Vec<(usize, &str, Spoken)> = Vec::with_capacity(lines.len());
+    let mut gaps: Vec<f64> = Vec::with_capacity(lines.len());
     for (n, (scene, text)) in lines.iter().enumerate() {
         let sentence = match takes.get(n) {
             Some((file, take)) => recorded(file, take).map_err(|e| match e {
@@ -168,9 +170,29 @@ pub fn build_voice(video: &Path, is_silent: bool) -> Result<(f64, Vec<Voice>)> {
                 gap + if half.is_some_and(|half| late < half - 0.01) { late } else { 0.0 }
             }
         };
+        gaps.push(gap);
+        at = end + gap;
+        ready.push((*scene, *text, sentence));
+    }
+    // A silent video with a target length: the spare time goes into the pauses, so the sound, the page and the
+    // export end at the same second. A target shorter than the reading time keeps the reading time.
+    if is_silent && let Some(target) = settings.seconds.filter(|target| target.is_finite() && *target > 0.0) {
+        let extra = target - at;
+        if extra > 0.0 && !gaps.is_empty() {
+            let share = extra / gaps.len() as f64;
+            for gap in &mut gaps {
+                *gap += share;
+            }
+        }
+    }
+    let mut at = half.unwrap_or(BEFORE);
+    let mut track = vec![0.0; (at * RATE) as usize];
+    let mut spoken = Vec::new();
+    for ((scene, text, sentence), gap) in ready.into_iter().zip(gaps) {
+        let end = at + sentence.length;
         track.extend(&sentence.sound);
         track.resize(track.len() + (gap * RATE) as usize, 0.0);
-        spoken.push((*scene, *text, at, end, sentence.words.iter().map(|word| at + word).collect::<Vec<_>>()));
+        spoken.push((scene, text, at, end, sentence.words.iter().map(|word| at + word).collect::<Vec<_>>()));
         at = end + gap;
     }
     let duration = short(at, 2);
@@ -308,4 +330,56 @@ fn word_times(text: &str, heard: &[(String, f64, serde_json::Value)], from: f64,
         latest
     });
     times.collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::Value;
+
+    use super::*;
+
+    fn silent_video(seconds: Option<f64>) -> tempfile::TempDir {
+        let home = tempfile::tempdir().unwrap();
+        let scenes = json!({"scenes": [{"lines": ["One.", "Two.", "Three."]}]});
+        let mut video = scenes.as_object().unwrap().clone();
+        if let Some(seconds) = seconds {
+            video.insert("seconds".into(), json!(seconds));
+        }
+        fs::create_dir_all(home.path().join("build")).unwrap();
+        fs::write(home.path().join("video.json"), Value::Object(video).to_string()).unwrap();
+        home
+    }
+
+    #[test]
+    fn a_silent_video_spreads_its_spare_time_into_the_pauses_for_a_target_length() {
+        let home = silent_video(None);
+        let (natural, lines) = build_voice(home.path(), true).unwrap();
+        assert!(natural > 1.0 && natural < 10.0, "{natural}");
+        assert_eq!(lines.len(), 3);
+
+        let home = silent_video(Some(36.0));
+        let (duration, lines) = build_voice(home.path(), true).unwrap();
+        assert_eq!(duration, 36.0, "the video takes exactly the target length");
+        assert_eq!(lines.len(), 3);
+        assert!(lines.iter().all(|line| line.end <= 36.0));
+        // the spare time went into the pauses, not into the lines themselves
+        let spoken: f64 = lines.iter().map(|line| line.end - line.start).sum();
+        let natural_spoken: f64 = {
+            let home = silent_video(None);
+            let (_, lines) = build_voice(home.path(), true).unwrap();
+            lines.iter().map(|line| line.end - line.start).sum()
+        };
+        assert!((spoken - natural_spoken).abs() < 0.2, "{spoken} vs {natural_spoken}");
+        let data: Value = serde_json::from_slice(&fs::read(home.path().join("build/data.json")).unwrap()).unwrap();
+        assert_eq!(data["duration"], 36.0);
+    }
+
+    #[test]
+    fn a_target_shorter_than_the_reading_time_keeps_the_reading_time() {
+        let home = silent_video(Some(1.0));
+        let (duration, _) = build_voice(home.path(), true).unwrap();
+        let home = silent_video(None);
+        let (natural, _) = build_voice(home.path(), true).unwrap();
+        assert_eq!(duration, natural, "words are never cut off to fit a shorter target");
+    }
 }

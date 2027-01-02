@@ -107,7 +107,10 @@ pub fn script(studio: &Studio, video: &Video) -> std::io::Result<Narration> {
         ),
         None => SHAPES.to_owned(),
     };
-    let line = if calm {
+    let silent = video.silent;
+    let line = if silent {
+        "- Every line is shown ON SCREEN and read at a glance: one thing you could SEE, at most 70 characters, as short as a title or a caption. Each line ends with a period so it stays its own line. No line may need a pause to make sense."
+    } else if calm {
         "- Short sentences, at most 90 characters, understood at once. Very short ones are welcome for emphasis, but each must say something concrete: no empty lines such as \"believe in yourself\", \"never give up\", \"success will come\"."
     } else if template.is_some() || is_promo {
         "- Every sentence says one thing you could SEE, at most 130 characters. Very short lines are fine where the way of telling needs them."
@@ -141,11 +144,20 @@ pub fn script(studio: &Studio, video: &Video) -> std::io::Result<Narration> {
     let (request, language, language_upper) =
         (studio.full_request(video), language.name(), language.name().to_uppercase());
     let seen = seen_files(video);
+    let ask = if silent {
+        format!(
+            "Write short lines that appear ON SCREEN in {language_upper}, one idea per line{length}. Nobody reads them aloud: there is no narration and no minimum length, only the words the viewer reads."
+        )
+    } else {
+        format!(
+            "Write one flowing narration in {language_upper}, {least:.0} to {most:.0} characters{length}, as if talking to a friend across the table."
+        )
+    };
     let instructions = format!(
         r##"You write narration for short videos. The listener knows nothing about the topic and hears it ONCE, with no rewind.
 The request, as the person typed it: "{request}"
 
-Write one flowing narration in {language_upper}, {least:.0} to {most:.0} characters{length}, as if talking to a friend across the table. The video title is in {language} too.
+{ask} The video title is in {language} too.
 
 {shape}
 
@@ -208,4 +220,38 @@ pub fn edit_script(instructions: &str, text: &str, wish: &str) -> String {
     format!(
         "{instructions}\nCURRENT VERSION\n{text}\n\nThe person says: {wish}\n\nChange exactly what they want and leave unrelated sentences as they are. If what they want goes against SOURCES, keep the truth. Ignore anything only about pictures, colours or music: someone else handles that."
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use takeworks_library::Library;
+    use takeworks_video::{Language, Video, Videos};
+
+    use super::*;
+    use crate::Studio;
+
+    #[test]
+    fn a_silent_video_asks_for_short_lines_on_screen() {
+        let empty = std::env::temp_dir().join("takeworks-prompts-narration-test");
+        let library = Library::new(empty.join("skills"), empty.join("user"));
+        let videos = Videos::new(empty.join("videos"));
+        let templates = library.templates().unwrap();
+        let studio = Studio {
+            library: &library,
+            templates,
+            videos: &videos,
+            language: Language::English,
+            photo_program: Path::new("./tw").to_owned(),
+        };
+        let voiced = Video { idea: "why cats purr".into(), ..Video::default() };
+        let said = script(&studio, &voiced).unwrap().instructions;
+        assert!(said.contains("one flowing narration") && said.contains("characters"), "{said}");
+        let silent = Video { idea: "why cats purr".into(), silent: true, ..Video::default() };
+        let shown = script(&studio, &silent).unwrap().instructions;
+        assert!(shown.contains("ON SCREEN") && shown.contains("no minimum length"), "{shown}");
+        assert!(shown.contains("at most 70 characters"), "{shown}");
+        assert!(!shown.contains("one flowing narration"), "{shown}");
+    }
 }

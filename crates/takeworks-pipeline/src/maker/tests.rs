@@ -18,6 +18,7 @@ mod auto_skill;
 mod follow;
 mod killed;
 mod late_footage;
+mod script_lines;
 mod skill;
 mod talk;
 
@@ -1354,6 +1355,36 @@ async fn scenes_without_captions_of_their_own_get_the_words_they_say() {
     fs::write(maker.production.web().join("index.html"), page).unwrap();
     send(&maker, "timeline", json!({"do": "make_captions", "again": true})).await;
     assert!(captioned(&maker).await.contains("captions of their own"));
+}
+
+#[tokio::test]
+async fn the_timeline_and_a_frame_are_there_right_after_drawing() {
+    let studio = Studio::open();
+    let maker = studio.new_video(|_| ()).await;
+    studio.finish(&maker).await;
+    // before drawing there is no timeline, and the error names what to do
+    let fresh = studio.new_video(|new| new.is_paused = true).await;
+    assert!(fresh.studio_timeline().await.unwrap().is_none());
+    assert!(fresh.no_timeline_reason().contains("build_visuals"), "{}", fresh.no_timeline_reason());
+    let error = fresh.studio_frame(15).await.unwrap_err().to_string();
+    assert!(error.contains("build_visuals"), "{error}");
+    // the photos taken while drawing already hold the scenes of the page, before the check step runs
+    let folder = maker.production.folder();
+    let shots = folder.join("shots");
+    fs::create_dir_all(&shots).unwrap();
+    let seen = json!({"problems": [], "scenes": [{"name": "Glass", "a": 0, "b": 4}]});
+    fs::write(shots.join("check.json"), seen.to_string()).unwrap();
+    maker.production.change(|video| {
+        video.scenes.clear();
+        super::reset(video, &[StepName::Check, StepName::Export]);
+    });
+    assert!(!maker.video().steps.is_done(StepName::Check));
+    maker.note_scenes();
+    assert_eq!(maker.video().scenes.len(), 1);
+    let timeline = maker.studio_timeline().await.unwrap().expect("the timeline is there right after drawing");
+    assert!(timeline["items"].as_array().is_some_and(|items| !items.is_empty()));
+    let frame = maker.studio_frame(15).await.unwrap();
+    assert!(frame.starts_with(&[0xff, 0xd8]), "a frame can be photographed without the check step");
 }
 
 #[tokio::test]

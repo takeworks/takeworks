@@ -119,6 +119,11 @@ impl Maker {
         if let Some(reverb) = video.reverb {
             settings.insert("reverb".into(), json!(reverb));
         }
+        if reader == Reader::Nobody
+            && let Some(seconds) = video.seconds.filter(|seconds| *seconds > 0.0)
+        {
+            settings.insert("seconds".into(), json!(seconds));
+        }
         settings.extend(self.music_settings().await?);
         let scene = |line: &String| json!({"type": "words", "soft": true, "rows": [{"text": "x"}], "lines": [line]});
         settings.extend([

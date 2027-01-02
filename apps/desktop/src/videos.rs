@@ -292,7 +292,18 @@ pub async fn change(c: &Gateway, request: Request) -> Result<Response, Request> 
     let path: Vec<&str> = path.split('/').collect();
     let is_known = matches!(
         path[..],
-        ["api", "create" | "create-by-hand" | "fill-in" | "record" | "music" | "open"] | ["api", _, _]
+        [
+            "api",
+            "create"
+                | "create-by-hand"
+                | "fill-in"
+                | "record"
+                | "music"
+                | "open"
+                | "footage-path"
+                | "use-recording"
+                | "brand"
+        ] | ["api", _, _]
     );
     if *request.method() != Method::POST || !is_known {
         return Err(request);
@@ -305,6 +316,9 @@ pub async fn change(c: &Gateway, request: Request) -> Result<Response, Request> 
         ["api", "create-by-hand"] => create_by_hand(c, request).await,
         ["api", "fill-in"] => create_fill_in(c, request).await,
         ["api", "open"] => open(c, request).await,
+        ["api", "footage-path"] => add_footage_path(c, request).await,
+        ["api", "use-recording"] => use_recording(c, request).await,
+        ["api", "brand"] => change_brand(c, request).await,
         ["api", "record"] => receive(request, async |file| record(c, file).await).await,
         ["api", "music"] => receive(request, async |file| add_song(c, file).await).await,
         ["api", id, "picture"] => receive(request, async |file| add_picture(c, id, file).await).await,
@@ -332,10 +346,25 @@ fn one_line(text: &str, most: usize) -> String {
 async fn create(c: &Gateway, request: Request) -> Reply {
     let input = read_input(request).await?;
     let text = |name: &str| input[name].as_str().filter(|text| !text.is_empty()).map(str::to_owned);
+    let idea = one_line(input["idea"].as_str().unwrap_or_default(), MAX_IDEA);
+    let lines = |value: &Value| -> Option<Vec<String>> {
+        let lines: Vec<String> = value
+            .as_array()?
+            .iter()
+            .filter_map(Value::as_str)
+            .map(|line| one_line(line, 400))
+            .filter(|line| !line.is_empty())
+            .take(80)
+            .collect();
+        (!lines.is_empty()).then_some(lines)
+    };
+    // "use my words exactly": the words they typed are the script
+    let script =
+        lines(&input["script"]).or_else(|| (input["exact"] == true && !idea.is_empty()).then(|| vec![idea.clone()]));
     let music =
         text("music_code").or_else(|| input["music"]["code"].as_str().filter(|s| !s.is_empty()).map(str::to_owned));
     let new = NewVideo {
-        idea: one_line(input["idea"].as_str().unwrap_or_default(), MAX_IDEA),
+        idea,
         is_automatic: input["mode"] == "auto",
         project: text("project"),
         skip_style: input["skip_style"] == true,
@@ -347,6 +376,8 @@ async fn create(c: &Gateway, request: Request) -> Reply {
         is_paused: input["running"] == false,
         recording: None,
         music,
+        script,
+        seconds: input["seconds"].as_f64().filter(|seconds| (5.0..=600.0).contains(seconds)),
     };
     Ok(c.desk.create(new).await?.view())
 }
@@ -449,7 +480,9 @@ async fn command(c: &Gateway, id: &str, name: &str, request: Request) -> Reply {
     let input = read_input(request).await?;
     match name {
         "aspect" => return Ok(maker.change_frame(input["aspect"].as_str().unwrap_or_default()).await?.view()),
-        "studio_timeline" => return maker.studio_timeline().await?.ok_or_else(|| refuse("No timeline")),
+        "studio_timeline" => {
+            return maker.studio_timeline().await?.ok_or_else(|| refuse(maker.no_timeline_reason()));
+        }
         "studio_edit" => {
             let result = maker.studio_edit(&input).await?;
             if result.starts_with("Nothing was changed") {
@@ -523,5 +556,215 @@ mod tests {
     #[test]
     fn a_page_is_cut_where_the_browser_counts() {
         assert_eq!((units("a😀b", 1), units("a😀b", 2), units("a😀b", 3), units("a😀b", 9)), (1, 1, 5, 6));
+    }
+}
+
+/// A file on this computer, read into the library or a project's brand. Only an absolute path to a normal file: no
+/// links and no folders. A folder TakeWorks has not read before needs the person's yes in the app.
+async fn add_footage_path(c: &Gateway, request: Request) -> Reply {
+    let input = read_input(request).await?;
+    let (path, name, meta) = checked_path(&input)?;
+    let role = input["role"].as_str().unwrap_or_default().trim().to_lowercase();
+    let video = input["video"].as_str().filter(|id| !id.is_empty()).map(str::to_owned);
+    let project = match input["project"].as_str().filter(|id| !id.is_empty()) {
+        Some(project) => Some(project.to_owned()),
+        None => video
+            .as_deref()
+            .and_then(|id| c.desk.productions.get(id))
+            .and_then(|production| production.read(|video| video.project.clone())),
+    };
+    let ext = path.extension().and_then(|ext| ext.to_str()).unwrap_or_default().to_lowercase();
+    // logos, fonts and reference pictures belong to a project's brand
+    let brand_role = match role.as_str() {
+        "logo" | "logo-light" => Some(takeworks_library::BrandRole::LogoLight),
+        "logo-dark" => Some(takeworks_library::BrandRole::LogoDark),
+        "font" | "font-text" | "headline" | "font-headline" | "text" => Some(takeworks_library::BrandRole::Headline),
+        "code" | "font-code" => Some(takeworks_library::BrandRole::Code),
+        "reference" => Some(takeworks_library::BrandRole::Reference),
+        "" if matches!(ext.as_str(), "ttf" | "otf" | "woff2") => Some(takeworks_library::BrandRole::Text),
+        _ => None,
+    };
+    if let Some(brand_role) = brand_role {
+        let Some(project) = project else {
+            return Err(refuse(
+                "Logos, fonts and reference pictures belong to a project's brand. Give the project, or a video in it",
+            ));
+        };
+        if !brand_role.accepts(&ext) {
+            return Err(refuse(brand_role.unsupported()));
+        }
+        let size = meta.len();
+        if size == 0 || size > brand_role.most_bytes() {
+            return Err(refuse(format!("The file must be between 1 byte and {} MB", brand_role.most_bytes() >> 20)));
+        }
+        let source = path.clone();
+        let saved = with_library(c, move |l| Ok(as_json(l.add_brand_file(&project, &source, brand_role)?)?)).await?;
+        c.tell(json!({"brand": 1}));
+        return Ok(saved);
+    }
+    // footage: the role, when given, has to fit the kind of file
+    use takeworks_library::FootageKind;
+    let kind = FootageKind::of(&name)
+        .ok_or_else(|| refuse("This kind of file is not supported. Use a clip, a picture, a song, a logo or a font"))?;
+    let wanted = match role.as_str() {
+        "" => None,
+        "clip" | "video" => Some(FootageKind::Video),
+        "picture" | "image" | "photo" => Some(FootageKind::Image),
+        "song" | "music" | "voice" | "audio" => Some(FootageKind::Audio),
+        other => {
+            return Err(refuse(format!(
+                "Unknown role \"{other}\". Use clip, picture, song, logo-light, logo-dark, font-headline, font-text, font-code or reference"
+            )));
+        }
+    };
+    if let Some(wanted) = wanted
+        && wanted != kind
+    {
+        let what = match kind {
+            FootageKind::Video => "a video clip",
+            FootageKind::Image => "a picture",
+            FootageKind::Audio => "a sound",
+        };
+        return Err(refuse(format!("That role does not fit the file: it is {what}")));
+    }
+    let size = meta.len();
+    if size == 0 || size > takeworks_library::MAX_FOOTAGE_BYTES {
+        return Err(refuse("The file must be between 1 byte and 8 GB"));
+    }
+    let scope = match (&video, &project) {
+        (Some(id), _) => format!("video:{id}"),
+        (None, Some(id)) => format!("project:{id}"),
+        (None, None) => "all".to_owned(),
+    };
+    let may_read = {
+        let path = path.clone();
+        with_library(c, move |l| Ok(l.may_read(&path)?)).await?
+    };
+    if !may_read {
+        let folder = path.parent().unwrap_or(&path).to_path_buf();
+        let Some(id) = video.as_deref() else {
+            return Err(refuse(format!(
+                "TakeWorks has not read from {} before. The person has to allow that folder in the app: give a video of this project so TakeWorks can ask them",
+                folder.display()
+            )));
+        };
+        let maker = find(c, id)?;
+        let allowed = maker.ask_folder_permission(&folder).await?;
+        if !allowed {
+            return Err(refuse(format!("The person did not allow reading from {}", folder.display())));
+        }
+    }
+    let source = path.clone();
+    let added = with_library(c, move |l| Ok(as_json(l.add_footage(&source, &name, &scope, "")?)?)).await?;
+    c.tell(json!({"footage": 1}));
+    Ok(added)
+}
+
+fn as_json(value: impl serde::Serialize) -> Result<Value, Refusal> {
+    serde_json::to_value(value).map_err(|e| Refusal(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))
+}
+
+/// Only an absolute path to a normal file: no links, no folders. Returns the path, its name and what the disk says.
+fn checked_path(input: &Value) -> Result<(PathBuf, String, std::fs::Metadata), Refusal> {
+    let path = input["path"]
+        .as_str()
+        .map(str::trim)
+        .filter(|path| !path.is_empty())
+        .ok_or_else(|| refuse("Give the full path of a file"))?;
+    let path = PathBuf::from(path);
+    if !path.is_absolute() {
+        return Err(refuse("Give the full path of the file, starting from the root"));
+    }
+    let meta = std::fs::symlink_metadata(&path).map_err(|_| refuse("There is no file at that path"))?;
+    if meta.file_type().is_symlink() {
+        return Err(refuse("Links are not accepted. Give the path of the file itself"));
+    }
+    if meta.is_dir() {
+        return Err(refuse("This is a folder. Give the path of one file"));
+    }
+    if !meta.is_file() {
+        return Err(refuse("Only normal files are accepted"));
+    }
+    let name = path.file_name().and_then(|name| name.to_str()).unwrap_or_default().trim().to_owned();
+    if name.is_empty() {
+        return Err(refuse("The file has no name"));
+    }
+    Ok((path, name, meta))
+}
+
+/// A finished voice file as the narration of a video: TakeWorks listens to it, matches it with the script lines and
+/// times the scenes to it.
+async fn use_recording(c: &Gateway, request: Request) -> Reply {
+    let input = read_input(request).await?;
+    let id = input["video"].as_str().filter(|id| !id.is_empty()).ok_or_else(|| refuse("Give the id of a video"))?;
+    let (path, name, meta) = checked_path(&input)?;
+    let ext = path.extension().and_then(|ext| ext.to_str()).unwrap_or_default().to_lowercase();
+    if !RECORDINGS.contains(&ext.as_str()) {
+        let kinds = RECORDINGS.map(|kind| format!(".{kind}")).join(", ");
+        return Err(refuse(format!("Audio or video files only: {kinds}")));
+    }
+    if meta.len() == 0 || meta.len() > MAX_RECORDING_BYTES {
+        return Err(refuse("The file must be between 1 byte and 2 GB"));
+    }
+    let maker = find(c, id)?;
+    maker.check_voice_swap()?;
+    let folder = c.library.new_work_folder()?;
+    let recording = folder.path().join(format!("recording.{ext}"));
+    std::fs::copy(&path, &recording).map_err(|e| refuse(format!("Could not read the file: {e}")))?;
+    let changed = maker.clone();
+    tokio::task::spawn_blocking(move || changed.swap_voice(&recording, &name))
+        .await
+        .map_err(|_| refuse("The recording could not be used"))??;
+    Ok(maker.view())
+}
+
+/// The colours and rules of a project's brand.
+async fn change_brand(c: &Gateway, request: Request) -> Reply {
+    let input = read_input(request).await?;
+    let project = input["project"]
+        .as_str()
+        .filter(|project| !project.is_empty())
+        .ok_or_else(|| refuse("Give the id of a project"))?
+        .to_owned();
+    let colors: Option<Vec<takeworks_library::BrandColor>> = match input.get("colors") {
+        Some(value) if !value.is_null() => Some(
+            serde_json::from_value(value.clone())
+                .map_err(|_| refuse("Colours must be a list of name, value and role"))?,
+        ),
+        _ => None,
+    };
+    let rules: Option<Vec<String>> = match input.get("rules") {
+        Some(value) if !value.is_null() => {
+            Some(serde_json::from_value(value.clone()).map_err(|_| refuse("Rules must be a list of short sentences"))?)
+        }
+        _ => None,
+    };
+    let brand = with_library(c, move |l| Ok(as_json(l.set_brand_style(&project, colors, rules)?)?)).await?;
+    c.tell(json!({"brand": 1}));
+    Ok(brand)
+}
+
+#[cfg(test)]
+mod path_tests {
+    use super::*;
+
+    #[test]
+    fn only_an_absolute_path_to_a_normal_file_is_accepted() {
+        let home = tempfile::tempdir().unwrap();
+        let file = home.path().join("clip.mp4");
+        std::fs::write(&file, b"x").unwrap();
+        assert!(checked_path(&json!({"path": file})).is_ok());
+        let relative = file.strip_prefix("/").unwrap();
+        assert!(checked_path(&json!({"path": relative})).is_err(), "a relative path is refused");
+        assert!(checked_path(&json!({"path": home.path()})).is_err(), "a folder is refused");
+        assert!(checked_path(&json!({"path": home.path().join("missing.mp4")})).is_err(), "a missing file is refused");
+        assert!(checked_path(&json!({"path": ""})).is_err());
+        #[cfg(unix)]
+        {
+            let link = home.path().join("link.mp4");
+            std::os::unix::fs::symlink(&file, &link).unwrap();
+            let error = checked_path(&json!({"path": link})).unwrap_err().1;
+            assert!(error.contains("Links are not accepted"), "{error}");
+        }
     }
 }

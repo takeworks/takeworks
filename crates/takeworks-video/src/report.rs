@@ -57,6 +57,16 @@ fn diagnosis(error: &str) -> (&'static str, &'static str) {
             "YouTube may be blocking automated requests from this network",
         ),
         (&["no speech", "too little speech"], "Too little speech", "The source may lack spoken audio"),
+        (
+            &["edge or google chrome", "microsoft edge", "google chrome"],
+            "No browser for frames",
+            "Microsoft Edge or Google Chrome may be missing; installing one may fix it",
+        ),
+        (
+            &["captures frames is missing", "frames program", "takeworks-frames"],
+            "Frames program missing",
+            "The frames program may be missing or blocked by antivirus; installing TakeWorks again may fix it",
+        ),
         (&["no shots", "no valid shots", "no visible shots"], "No shots selected", "The footage may not fit the cut"),
         (
             &["quota", "rate limit", "plan limit", "out of credits"],
@@ -328,6 +338,13 @@ mod tests {
 
         let (desc, cause) = diagnosis("Please login to continue");
         assert_eq!(desc, "Sign-in required");
+        assert!(cause.contains("may"));
+
+        let (desc, cause) = diagnosis("The program that captures frames is missing. Install TakeWorks again");
+        assert_eq!(desc, "Frames program missing");
+        assert!(cause.contains("may"));
+        let (desc, cause) = diagnosis("Could not capture the frame: Microsoft Edge or Google Chrome is not installed");
+        assert_eq!(desc, "No browser for frames");
         assert!(cause.contains("may"));
 
         for err in ["Codex error: exited 1", "Claude error: failed", "Antigravity error: stopped"] {

@@ -67,13 +67,14 @@ impl Camera {
 
     /// One of the programs, as it ships with the app.
     fn ready(&self, name: &str) -> Option<PathBuf> {
-        let program = if cfg!(windows) {
+        if cfg!(windows) {
             // one program does the work of all
             let set = std::env::var_os("TAKEWORKS_FRAMES").filter(|path| !path.is_empty()).map(PathBuf::from);
-            set.unwrap_or_else(|| self.tools.join("takeworks-frames.exe"))
-        } else {
-            self.tools.join("mac").join(name)
-        };
+            let beside = std::env::current_exe().ok().and_then(|exe| Some(exe.parent()?.join("takeworks-frames.exe")));
+            let shipped = self.tools.join("takeworks-frames.exe");
+            return frames_program(set, &shipped, beside, &|program| program.is_file());
+        }
+        let program = self.tools.join("mac").join(name);
         Some(program).filter(|program| program.is_file())
     }
 
@@ -125,5 +126,43 @@ impl Camera {
         let settings = self.settings(frame, false);
         Run::new(program, words).environment(settings).patience(Duration::from_secs(120)).wait(stop)?;
         Ok(folder.join("s-m00.jpg"))
+    }
+}
+
+/// The program that captures frames on Windows: the path from the environment when it is there, else the one that
+/// ships with the app, else the one next to the app. A stale path in the environment never hides the others.
+fn frames_program(
+    set: Option<PathBuf>,
+    shipped: &Path,
+    beside: Option<PathBuf>,
+    is_file: &dyn Fn(&Path) -> bool,
+) -> Option<PathBuf> {
+    [set, Some(shipped.to_path_buf()), beside].into_iter().flatten().find(|program| is_file(program))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_stale_frames_path_does_not_hide_the_shipped_program() {
+        let shipped = Path::new("/app/tools/takeworks-frames.exe");
+        let beside = Some(PathBuf::from("/app/takeworks-frames.exe"));
+        let stale = Some(PathBuf::from("/old/takeworks-frames.exe"));
+        assert_eq!(
+            frames_program(stale.clone(), shipped, beside.clone(), &|program| program == shipped),
+            Some(shipped.to_path_buf())
+        );
+        assert_eq!(
+            frames_program(stale, shipped, beside.clone(), &|program| program
+                == Path::new("/old/takeworks-frames.exe")),
+            Some(PathBuf::from("/old/takeworks-frames.exe")),
+            "a path that is there is used"
+        );
+        assert_eq!(
+            frames_program(None, shipped, beside.clone(), &|program| Some(program.to_path_buf()) == beside),
+            beside
+        );
+        assert_eq!(frames_program(None, shipped, beside, &|_| false), None);
     }
 }

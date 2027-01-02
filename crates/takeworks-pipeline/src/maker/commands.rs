@@ -331,11 +331,20 @@ impl Maker {
         let Some(request) = request else { return refuse("This request is no longer open") };
         match request.kind.as_str() {
             // the agent waits for it at the other end
-            "tools" => self.production.change(|video| {
-                if let Some(request) = &mut video.request {
-                    request.answered = Some(is_approved);
+            "tools" | "folder" => {
+                if request.kind == "folder"
+                    && is_approved
+                    && let Some(folder) = request.name.as_deref()
+                {
+                    let folder = std::path::PathBuf::from(folder);
+                    self.with_library(move |library| Ok(library.allow_folder(&folder)?)).await?;
                 }
-            }),
+                self.production.change(|video| {
+                    if let Some(request) = &mut video.request {
+                        request.answered = Some(is_approved);
+                    }
+                });
+            }
             "first_voice" => {
                 self.production.change(|video| {
                     (video.request, video.waiting) = (None, None);

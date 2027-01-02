@@ -103,7 +103,7 @@ impl Maker {
         if self.production.is_running() {
             return Err(crate::Error::Refused("Wait for the current job to finish"));
         }
-        let timeline = self.current_timeline().ok_or(crate::Error::Refused("No timeline"))?;
+        let timeline = self.current_timeline().ok_or_else(|| crate::Error::Refused(self.no_timeline_reason()))?;
         if at >= timeline.frames() {
             return Err(crate::Error::Refused("Frame outside the timeline"));
         }

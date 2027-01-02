@@ -100,6 +100,40 @@ impl Maker {
             .into())
     }
 
+    /// Asks the user in the app whether TakeWorks may read files from this folder. Waits a while for the answer.
+    pub async fn ask_folder_permission(&self, folder: &std::path::Path) -> Result<bool> {
+        let call = serde_json::json!([folder.to_string_lossy()]);
+        let is_open = self.production.read(|video| {
+            video
+                .request
+                .as_ref()
+                .is_some_and(|request| request.kind == "folder" && request.call.as_ref() == Some(&call))
+        });
+        if !is_open {
+            self.request(Request {
+                kind: "folder".into(),
+                name: Some(folder.to_string_lossy().into_owned()),
+                call: Some(call.clone()),
+                ..Request::default()
+            });
+        }
+        let deadline = Instant::now() + std::time::Duration::from_secs(120);
+        while Instant::now() < deadline {
+            let request = self.production.read(|video| video.request.clone());
+            let Some(request) =
+                request.filter(|request| request.kind == "folder" && request.call.as_ref() == Some(&call))
+            else {
+                break;
+            };
+            if let Some(is_allowed) = request.answered {
+                self.production.change(|video| video.request = None);
+                return Ok(is_allowed);
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        }
+        Err(crate::Error::Refused("The person has not answered yet. Ask again to keep waiting"))
+    }
+
     /// Shows the user a question they answer with a click.
     pub(super) fn request(&self, request: Request) {
         let code = uuid::Uuid::new_v4().simple().to_string()[..8].to_owned();

@@ -7,7 +7,9 @@ use takeworks_prompts::{StyleQuestion, TemplatePart, remember_style_reading, sty
 use takeworks_video::{Doubt, Message, Mode, Request, StepName, StepState, Truthy, Video, Waiting, Work};
 use tokio::sync::{Mutex, Notify};
 
-use super::{Maker, Question, message, reset, talk, timeline::is_arranged, visuals::wishes, voice};
+use super::{
+    Maker, Question, message, reset, script::given_lines, talk, timeline::is_arranged, visuals::wishes, voice,
+};
 use crate::{Result, error::STOPPED, production::now, text::cut};
 
 /// How often work in progress looks for something new.
@@ -523,7 +525,38 @@ impl Maker {
             if changes_words {
                 let request = self.request_of(&message, &[TemplatePart::Story]).await?
                     + &talk::meaning(chosen.as_ref(), "edit_script");
-                self.change_script(&request, is_drawing).await?;
+                let lines = given_lines(&message.text);
+                if is_drawing {
+                    // a new script while the pictures are being drawn: the drawing stops and starts again with it
+                    let before = self.production.read(|video| video.script.clone());
+                    if let Some(lines) = &lines {
+                        self.use_lines(lines).await?;
+                    } else {
+                        self.change_script(&request, true).await?;
+                    }
+                    let changed = self.production.read(|video| video.script != before);
+                    if changed {
+                        self.production.change(|video| {
+                            reset(video, &[StepName::Visuals, StepName::Check, StepName::Export]);
+                        });
+                        self.stop();
+                        let maker = self.clone();
+                        tokio::spawn(async move {
+                            for _ in 0..200 {
+                                tokio::time::sleep(Duration::from_millis(50)).await;
+                                if !maker.production.is_running() {
+                                    break;
+                                }
+                            }
+                            maker.start();
+                        });
+                        return Ok(false);
+                    }
+                } else if let Some(lines) = &lines {
+                    self.use_lines(lines).await?;
+                } else {
+                    self.change_script(&request, is_drawing).await?;
+                }
             } else if changes_pictures && !is_drawing && !is_left && !is_answered(chosen.as_ref()) {
                 self.say(message::FOR_LATER);
             }

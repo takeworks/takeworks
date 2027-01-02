@@ -1,0 +1,73 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Checks for page-check.js</title>
+<!-- Serve the repo over http (python3 -m http.server) and open this page in a browser. It says what passed. `window.failed` is the number of failures. -->
+<style>body { font: 14px/1.6 system-ui; margin: 24px } .bad { color: #c00 } iframe { border: 0; position: absolute; left: -5000px; top: 0; width: 720px; height: 1280px }</style>
+<ol id="report"></ol>
+<script>
+const report = document.querySelector("#report")
+let failed = 0
+const check = (name, ok, detail = "") => {
+  if (!ok) failed++
+  const li = document.createElement("li"); li.textContent = ok ? name : `${name}: ${detail}`; li.className = ok ? "" : "bad"; report.append(li)
+}
+const frame = html => new Promise(done => {
+  const f = document.createElement("iframe"); document.body.append(f)
+  f.addEventListener("load", () => done(f.contentWindow), { once: true })
+  f.srcdoc = html
+})
+const run = async (win, code) => win.Function(`return (${code})()`)()
+
+async function main() {
+  let code = ""
+  try { code = await (await fetch("../assets/page-check.js")).text() } catch (e) {}
+  const at = code.indexOf("\n() =>")
+  if (at < 0) { check("page-check.js is loaded", false, "serve the repo over http"); return }
+  code = code.slice(at).trim()
+  const page = (body, style = "") => `<!doctype html><meta charset="utf-8"><style>html{width:720px;height:1280px;overflow:hidden}body{margin:0;width:720px;height:1280px;font:40px/1.2 system-ui}${style}</style><body>${body}</body>`
+
+  // Text hidden behind a mask (overflow: hidden) is not seen, so it is not reported.
+  let win = await frame(page(`<div style="position:absolute;left:100px;top:1180px;width:400px;height:100px;overflow:hidden"><p id="t" style="position:absolute;left:0;top:80px;margin:0">Hidden line</p></div>`))
+  let lines = await run(win, code)
+  check("a line cut by its overflow mask is not reported", !lines.some(l => l.s === "Hidden line" && (l.cut || l.covered || l.small || l.area)), JSON.stringify(lines))
+
+  // A line wholly outside its mask is not seen at all.
+  win = await frame(page(`<div style="position:absolute;left:100px;top:100px;width:400px;height:100px;overflow:hidden"><p id="t" style="position:absolute;left:0;top:150px;margin:0">Gone line</p></div>`))
+  lines = await run(win, code)
+  check("a line wholly outside its mask is not seen", !lines.some(l => l.s === "Gone line"), JSON.stringify(lines))
+
+  // Text outside the box of a parent with clip-path is hidden.
+  win = await frame(page(`<div style="position:absolute;left:600px;top:400px;width:300px;height:200px;clip-path:inset(0)"><p id="t" style="position:absolute;left:500px;top:0;margin:0;white-space:nowrap">Clipped line</p></div>`))
+  lines = await run(win, code)
+  check("a line outside a clipped parent is not reported", !lines.some(l => l.s === "Clipped line"), JSON.stringify(lines))
+
+  // A line that moves between nearby moments is coming in or going out.
+  const slide = `<p id="t" style="position:absolute;top:400px;left:0;margin:0;white-space:nowrap">Sliding line</p>
+    <script>const t=document.getElementById("t");window.__twTime=0.2;window.__twShow=x=>{t.style.left=(x*600-240)+"px"};window.__twShow(0.2)<\/script>`
+  win = await frame(page(slide))
+  lines = await run(win, code)
+  const moved = lines.find(l => l.s === "Sliding line")
+  check("a line sliding in from the edge is not reported", !!moved && !moved.cut, JSON.stringify(moved))
+
+  // A line that rests over the edge of the frame is still reported.
+  win = await frame(page(`<p style="position:absolute;top:400px;left:-60px;margin:0;white-space:nowrap">Cut line</p>`))
+  lines = await run(win, code)
+  const cut = lines.find(l => l.s === "Cut line")
+  check("a resting line over the edge is reported", !!cut && cut.cut, JSON.stringify(cut))
+
+  // A line that rests in the middle of the frame is fine.
+  win = await frame(page(`<p style="position:absolute;top:400px;left:120px;margin:0;white-space:nowrap">Fine line</p>`))
+  lines = await run(win, code)
+  const fine = lines.find(l => l.s === "Fine line")
+  check("a resting line inside the frame is not reported", !!fine && !fine.cut && !fine.covered && !fine.small && !fine.area, JSON.stringify(fine))
+
+  // A line that rests under a solid shape is reported.
+  const covered = `<p style="position:absolute;top:400px;left:120px;margin:0;white-space:nowrap">Covered line</p>
+    <svg style="position:absolute;left:100px;top:380px" width="500" height="120"><rect width="500" height="120" fill="#111"/></svg>`
+  win = await frame(page(covered))
+  lines = await run(win, code)
+  const under = lines.find(l => l.s === "Covered line")
+  check("a resting line under a shape is reported", !!under && under.covered, JSON.stringify(under))
+}
+main().catch(e => { failed++; const li = document.createElement("li"); li.textContent = `error: ${e && e.stack || e}`; li.className = "bad"; report.append(li) }).then(() => { const li = document.createElement("li"); li.textContent = failed ? `${failed} failed` : "all passed"; report.append(li); window.done = true })
+</script>

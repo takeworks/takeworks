@@ -117,6 +117,15 @@ pub(super) fn seconds(moments: &[f64]) -> String {
 
 /// What the recorder says when a page hung twice in one run.
 const PAGE_HUNG: &str = "the page stopped answering";
+
+/// The page runs longer than the video: one clear problem naming both lengths. `None`: they agree.
+fn page_length_problem(page_end: f64, duration: f64) -> Option<String> {
+    (page_end > duration + 0.1).then(|| {
+        format!(
+            "the page is {page_end:.1} seconds long but the video is {duration:.1} seconds long; the rest is not recorded. Ask for a {page_end:.1} second video, or make the page end at {duration:.1} seconds"
+        )
+    })
+}
 /// How the recorder begins when the footage in a photo is not that of its moment. The page is fine.
 const LATE_FOOTAGE: &str = "the footage did not come in time";
 
@@ -151,7 +160,16 @@ impl Maker {
             let page = fs::read_to_string(folder.join("web/index.html"))?;
             let sounds = PageSounds::read(&page, video.duration, &folder.join("build"), &desk.places.sound_effects()?);
             let mut problems = strange_numbers(&video, &seen.text);
-            problems.extend(sounds.problems);
+            // a page that runs longer than the video is one problem, not one for every sound after its end
+            let page_end = seen.scenes.iter().map(|scene| scene.b).fold(0.0_f64, f64::max);
+            match page_length_problem(page_end, video.duration) {
+                Some(problem) => {
+                    problems.push(problem);
+                    problems
+                        .extend(sounds.problems.into_iter().filter(|problem| !problem.contains("outside the video")));
+                }
+                None => problems.extend(sounds.problems),
+            }
             problems.append(&mut seen.problems);
             seen.problems = problems;
             Ok(seen)
@@ -387,6 +405,14 @@ mod tests {
         let shown = |text: &str| Shown { text: text.into(), second: json!(2.5) };
         let seen = [shown("12 legs"), shown("77"), shown("55 km"), shown("55 km"), shown("NASA Blue Marble 2004")];
         assert_eq!(strange_numbers(&video, &seen), ["number 55 in \"55 km\" (2.5 s) is not in the script"]);
+    }
+
+    #[test]
+    fn a_page_longer_than_its_video_is_one_problem_with_both_lengths() {
+        let problem = page_length_problem(36.0, 17.28).expect("a mismatch");
+        assert!(problem.contains("36.0") && problem.contains("17.3"), "{problem}");
+        assert!(page_length_problem(17.2, 17.28).is_none(), "a moment of rounding is not a mismatch");
+        assert!(page_length_problem(10.0, 10.0).is_none());
     }
 
     #[test]

@@ -31,7 +31,7 @@ export interface Review { changed: number[]; outside: number[]; scenes: SceneMar
 export interface SoundEffect { t: number; until?: number; name: string; about: string; volume: number; duration: number; peak_at: number }
 /** One tool call from an MCP the user plugged in. */
 export interface ToolCall { server: string; name: string; input: string; started: number; ended?: number; st: "running" | "done" | "failed"; result?: string }
-export interface Permission { code: string; type: "voice" | "first_voice" | "tools"; name?: string; server_name?: string; input?: string; credit?: number; answered?: boolean }
+export interface Permission { code: string; type: "voice" | "first_voice" | "tools" | "folder"; name?: string; server_name?: string; input?: string; credit?: number; answered?: boolean }
 /** An item in the picture that the user adjusts by hand. p: path to the element, the rest are the changes. See crates/takeworks-page/src/edits.rs. */
 /** Moved right and down, size, turned, and how much of it is seen */
 export type Moved = "x" | "y" | "s" | "r" | "o"

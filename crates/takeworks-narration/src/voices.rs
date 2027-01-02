@@ -99,6 +99,33 @@ pub fn free_voices() -> Vec<Voice> {
     CATALOG.voices.iter().map(|voice| Voice { machine: true, ..voice.clone() }).collect()
 }
 
+/// What a voice sounds like in English. `about` is written in Vietnamese for the app, which translates it itself.
+pub fn about_in_english(about: &str) -> String {
+    let parts: Vec<String> = about
+        .split(", ")
+        .map(|part| match part {
+            "nam" => "male".to_owned(),
+            "nữ" => "female".to_owned(),
+            "trung tính" => "neutral".to_owned(),
+            "trẻ" => "young".to_owned(),
+            "trung niên" => "middle-aged".to_owned(),
+            "lớn tuổi" => "older".to_owned(),
+            "giọng Mỹ" => "American".to_owned(),
+            "giọng Anh" => "British".to_owned(),
+            "giọng Úc" => "Australian".to_owned(),
+            "giọng Ireland" => "Irish".to_owned(),
+            "giọng miền Bắc" => "Northern accent".to_owned(),
+            "giọng miền Nam" => "Southern accent".to_owned(),
+            "giọng miền Trung" => "Central accent".to_owned(),
+            other => match other.strip_prefix("giọng ") {
+                Some(rest) => format!("{rest} accent"),
+                None => other.to_owned(),
+            },
+        })
+        .collect();
+    parts.join(", ")
+}
+
 impl LocalVoice {
     /// The voice behind an id like `kokoro:af_heart`. `None` for a voice of ElevenLabs, whose ids have no colon.
     pub fn parse(id: &str) -> Option<Self> {
@@ -124,6 +151,18 @@ impl LocalVoice {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_voice_description_can_be_read_in_english() {
+        assert_eq!(about_in_english("nữ, giọng Mỹ"), "female, American");
+        assert_eq!(about_in_english("nam, trung niên, giọng Anh"), "male, middle-aged, British");
+        assert_eq!(about_in_english("giọng Scotland"), "Scotland accent");
+        assert_eq!(about_in_english("Warm and calm"), "Warm and calm");
+        for voice in free_voices() {
+            let english = about_in_english(&voice.about);
+            assert!(english.is_ascii(), "{english}");
+        }
+    }
 
     #[test]
     fn every_listed_voice_can_be_read() {

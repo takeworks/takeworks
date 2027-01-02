@@ -27,14 +27,17 @@ struct Draft {
 }
 
 impl Draft {
-    /// The first line is the title. After a line of `===` comes how to say the names.
-    fn read(answer: &str) -> Option<Self> {
-        let (title, rest) = answer.trim().split_once('\n')?;
+    /// The first line is the title. After a line of `===` comes how to say the names. `least`: the fewest characters
+    /// of narration that count as a script; a silent video shows short lines and has no least.
+    fn read(answer: &str, least: usize) -> Result<Self, Error> {
+        let (title, rest) = answer.trim().split_once('\n').ok_or(Error::NoTitleLine)?;
         let (narration, more) = rest.split_once("===").unwrap_or((rest, ""));
         let narration = narration.trim().to_owned();
+        if narration.chars().count() < least {
+            return Err(Error::ShortNarration);
+        }
         let names = answer::object(more).and_then(|more| more.get("reading_style")?.as_object().cloned());
-        let is_complete = narration.chars().count() >= SHORTEST_SCRIPT;
-        is_complete.then(|| Self {
+        Ok(Self {
             title: title.trim_matches([' ', '#', '*', '"']).to_owned(),
             narration,
             pronunciation: names.unwrap_or_default(),
@@ -50,40 +53,62 @@ impl Draft {
 }
 
 impl Maker {
-    /// Asks for a narration. With Claude the words show up while it writes.
+    /// Asks for a narration. With Claude the words show up while it writes. An answer that came back without its
+    /// title or too short is asked for once more, saying what was missing.
     async fn write(&self, log: &str, prompt: &str, is_quiet: bool) -> Result<Draft> {
         let agent = self.agent()?;
         let is_claude = agent == AgentId::Claude;
         let format = self.production.read(prompts::answer_format);
         let before = if is_claude { "" } else { "Answer in plain text and use no tools.\n\n" };
-        let prompt = format!("{before}{prompt}{format}");
+        let least = if self.production.read(|video| video.silent) { 1 } else { SHORTEST_SCRIPT };
         let usual = if is_claude { "" } else { "medium" };
-        let turn = Turn {
-            effort: self.desk.crew.chosen_effort(agent)?.unwrap_or_else(|| usual.to_owned()),
-            is_large: true,
-            patience: Duration::from_secs(300),
-            ..Turn::new(agent)
-        };
-        if !is_quiet {
-            self.production.start_text("script");
-        }
-        let mut said = String::new();
-        let mut show = |event: Event| {
-            if let (Event::Words(words), true, false) = (event, is_claude, is_quiet) {
-                said += &words;
-                self.production.write(|text| *text = narration_so_far(&said).to_owned());
+        let mut prompt = format!("{before}{prompt}{format}");
+        let mut last = Err(Error::ShortNarration);
+        for attempt in 1..=2 {
+            let turn = Turn {
+                effort: self.desk.crew.chosen_effort(agent)?.unwrap_or_else(|| usual.to_owned()),
+                is_large: true,
+                patience: Duration::from_secs(300),
+                ..Turn::new(agent)
+            };
+            if !is_quiet {
+                self.production.start_text("script");
             }
-        };
-        let answer = self.turn(turn, &prompt, None, &Inbox::default(), &mut show).await;
-        if !is_quiet {
-            if let Ok(answer) = &answer {
-                self.production.write(|text| *text = narration_so_far(&answer.text).trim().to_owned());
+            let mut said = String::new();
+            let mut show = |event: Event| {
+                if let (Event::Words(words), true, false) = (event, is_claude, is_quiet) {
+                    said += &words;
+                    self.production.write(|text| *text = narration_so_far(&said).to_owned());
+                }
+            };
+            let answer = self.turn(turn, &prompt, None, &Inbox::default(), &mut show).await;
+            if !is_quiet {
+                if let Ok(answer) = &answer {
+                    self.production.write(|text| *text = narration_so_far(&answer.text).trim().to_owned());
+                }
+                self.production.end_text();
             }
-            self.production.end_text();
+            let answer = answer?.text;
+            self.log(log, &answer);
+            match Draft::read(&answer, least) {
+                Ok(draft) => return Ok(draft),
+                Err(e) => {
+                    takeworks_video::diagnostic!(
+                        "{}: {log}: attempt {attempt} came back {}",
+                        self.production.id(),
+                        if matches!(e, Error::NoTitleLine) { "without a title line" } else { "too short" }
+                    );
+                    let told = if matches!(e, Error::NoTitleLine) {
+                        "\n\nYour last answer had no title line. The first line must be the video title, under 45 characters; the narration starts on the next line."
+                    } else {
+                        "\n\nYour last answer had no narration, or far too little. Write the whole narration inside the length given."
+                    };
+                    prompt += told;
+                    last = Err(e);
+                }
+            }
         }
-        let answer = answer?.text;
-        self.log(log, &answer);
-        Draft::read(&answer).ok_or(Error::ShortNarration)
+        last
     }
 
     async fn instructions(&self) -> Result<prompts::Narration> {
@@ -145,7 +170,12 @@ impl Maker {
     /// The user's own words stay as they are. The sources only show what may be wrong.
     async fn use_given_script(&self, given: &str) -> Result<()> {
         self.production.step("Using your script as written");
-        let script = split_sentences(given);
+        // lines the person wrote one under the other stay exactly as they are; a paragraph is split into sentences
+        let script: Vec<String> = if given.contains('\n') {
+            given.lines().map(str::trim).filter(|line| !line.is_empty()).map(str::to_owned).collect()
+        } else {
+            split_sentences(given)
+        };
         let title = cut_title(script.first().map_or("", String::as_str), 60);
         self.production.change(|video| {
             (video.script, video.name) = (script, title);
@@ -176,6 +206,32 @@ SOURCES
 Only report where the SOURCES show that something is wrong, or where it is said with far more certainty than the sources have. Leave everyday talk and comparisons alone. When the sources do not mention something, write that the sources found do not mention it. JSON: {{"script": [{{"sentence": "the sentence, copied exactly", "reason": "short"}}]}}. An empty list when there is nothing.{language}"#
         );
         Ok(doubts(&self.review("2-check", &prompt).await?))
+    }
+
+    /// Uses lines the person wrote as the script, exactly as written, without asking a writer.
+    pub(super) async fn use_lines(&self, lines: &[String]) -> Result<()> {
+        let lines: Vec<String> =
+            lines.iter().map(|line| line.trim().to_owned()).filter(|line| !line.is_empty()).collect();
+        if lines.is_empty() {
+            return Ok(());
+        }
+        if self.production.read(|video| video.recorded) {
+            return Err(Error::Refused("The voice was recorded from the script, so its lines cannot be replaced"));
+        }
+        let old = self.production.read(|video| video.script.clone());
+        self.production.change(|video| {
+            video.script = lines.clone();
+            video.changed = changed_sentences(&old, &video.script);
+            video.must_record_again |= video.script != old;
+            video.doubts.clear();
+        });
+        let is_english = self.production.read(|video| video.talk_language(self.app_language()).is_english());
+        self.say(if is_english {
+            format!("Using your {} exactly as written.", counted(lines.len(), "line"))
+        } else {
+            format!("Mình dùng đúng {} dòng bạn viết.", lines.len())
+        });
+        Ok(())
     }
 
     /// Changes the narration the way the user asks. What changed has to be recorded again.
@@ -281,6 +337,84 @@ fn doubts(answer: &Map<String, Value>) -> Vec<Doubt> {
 }
 
 /// Which sentences are new.
+/// The lines a message gives as the finished script: two or more lines in quotes, or two or more bulleted or numbered
+/// lines. `None`: an ordinary message that has to be understood, not copied.
+pub(super) fn given_lines(text: &str) -> Option<Vec<String>> {
+    // every line in quotes
+    let unquote = |line: &str| -> Option<String> {
+        let line = line.trim();
+        for (open, close) in [('"', '"'), ('“', '”'), ('«', '»')] {
+            if line.starts_with(open) && line.ends_with(close) && line.chars().count() > 2 {
+                let inner: String = line
+                    .chars()
+                    .skip(1)
+                    .collect::<Vec<_>>()
+                    .into_iter()
+                    .rev()
+                    .skip(1)
+                    .collect::<Vec<_>>()
+                    .into_iter()
+                    .rev()
+                    .collect();
+                let inner = inner.trim().to_owned();
+                if !inner.is_empty() {
+                    return Some(inner);
+                }
+            }
+        }
+        None
+    };
+    let lines: Vec<&str> = text.lines().map(str::trim).filter(|line| !line.is_empty()).collect();
+    if lines.len() >= 2 && lines.iter().all(|line| unquote(line).is_some()) {
+        return Some(lines.iter().filter_map(|line| unquote(line)).collect());
+    }
+    // quoted lines inside the message; short single words in quotes are an edit, not a script
+    let mut quoted = Vec::new();
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        let close = match c {
+            '"' => '"',
+            '“' => '”',
+            '«' => '»',
+            _ => continue,
+        };
+        let mut inner = String::new();
+        for next in chars.by_ref() {
+            if next == close {
+                break;
+            }
+            inner.push(next);
+        }
+        let inner = inner.trim().to_owned();
+        if !inner.is_empty() {
+            quoted.push(inner);
+        }
+    }
+    let looks_like_a_line = |line: &str| {
+        line.split_whitespace().count() >= 3 || line.ends_with(['.', '!', '?']) || line.chars().count() >= 16
+    };
+    if quoted.len() >= 2 && quoted.iter().all(|line| looks_like_a_line(line)) {
+        return Some(quoted);
+    }
+    // a bulleted or numbered list
+    let item = |line: &str| -> Option<String> {
+        let line = line.trim();
+        let rest =
+            line.strip_prefix("- ").or_else(|| line.strip_prefix("* ")).or_else(|| line.strip_prefix("• ")).or_else(
+                || {
+                    let digits: String = line.chars().take_while(char::is_ascii_digit).collect();
+                    let after =
+                        line[digits.len()..].strip_prefix('.').or_else(|| line[digits.len()..].strip_prefix(')'))?;
+                    (!digits.is_empty()).then_some(after.strip_prefix(' ').unwrap_or(after))
+                },
+            )?;
+        let rest = rest.trim().trim_matches(['"', '“', '”']).trim();
+        (!rest.is_empty()).then(|| rest.to_owned())
+    };
+    let items: Vec<String> = text.lines().filter_map(item).collect();
+    (items.len() >= 2).then_some(items)
+}
+
 pub(super) fn changed_sentences(old: &[String], new: &[String]) -> Vec<usize> {
     (0..new.len()).filter(|&i| !old.contains(&new[i])).collect()
 }
@@ -306,16 +440,39 @@ mod tests {
     #[test]
     fn a_draft_has_a_title_a_narration_and_names() {
         let narration = "One sentence that is long enough. ".repeat(4);
-        let draft =
-            Draft::read(&format!("## \"A title\"\n\n{narration}\n===\n{{\"reading_style\": {{\"NASA\": \"na sa\"}}}}"));
+        let draft = Draft::read(
+            &format!("## \"A title\"\n\n{narration}\n===\n{{\"reading_style\": {{\"NASA\": \"na sa\"}}}}"),
+            SHORTEST_SCRIPT,
+        );
         let draft = draft.unwrap();
         assert_eq!((draft.title.as_str(), draft.narration.as_str()), ("A title", narration.trim()));
         let mut video = Video::default();
         draft.put_into(&mut video);
         assert_eq!((video.script.len(), video.pronunciation["NASA"].as_str()), (4, Some("na sa")));
-        for short in ["", "Only a title", "A title\nToo short.", "A title\n===\n{}"] {
-            assert!(Draft::read(short).is_none(), "{short}");
+        for untitled in ["", "Only a title"] {
+            assert!(matches!(Draft::read(untitled, SHORTEST_SCRIPT), Err(Error::NoTitleLine)), "{untitled}");
         }
+        for short in ["A title\nToo short.", "A title\n===\n{}"] {
+            assert!(matches!(Draft::read(short, SHORTEST_SCRIPT), Err(Error::ShortNarration)), "{short}");
+        }
+        // a silent video shows short lines: any narration counts
+        assert!(Draft::read("A title\nWake up.", 1).is_ok());
+    }
+
+    #[test]
+    fn lines_in_a_message_are_taken_as_the_script() {
+        assert_eq!(
+            given_lines("Use these lines:\n- Fast cuts\n- No watermark\n- One click export"),
+            Some(vec!["Fast cuts".into(), "No watermark".into(), "One click export".into()])
+        );
+        assert_eq!(given_lines("1. First line\n2. Second line"), Some(vec!["First line".into(), "Second line".into()]));
+        assert_eq!(
+            given_lines("Change the script to \"Wake up.\" \"Move fast.\" \"Smile.\""),
+            Some(vec!["Wake up.".into(), "Move fast.".into(), "Smile.".into()])
+        );
+        assert_eq!(given_lines("Please change the first line and make it shorter"), None);
+        assert_eq!(given_lines("Change the title to \"Wake up\""), None);
+        assert_eq!(given_lines("Make it blue\nand shorter"), None);
     }
 
     #[test]
