@@ -18,4 +18,4 @@ pub use error::{Error, Result};
 pub use install::{Installer, Progress, State};
 pub use packs::{Installed, Item, Packs};
 pub use takes::{Narrator, ReadBy, Reading};
-pub use voices::{Engine, LocalVoice, Voice, free_voices};
+pub use voices::{Engine, LocalVoice, Voice, about_in_english, free_voices};

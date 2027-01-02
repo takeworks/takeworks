@@ -25,7 +25,7 @@ while(!co()&&Date.now()-t0<20000&&!(__problems.some(x=>x.startsWith('code error'
 if(!co())return false; await document.fonts.ready;
 await Promise.race([Promise.all([...document.images].map(i=>{i.decoding='sync';return i.decode().catch(()=>{})})),new Promise(r=>setTimeout(r,8000))]);
 const C=[...document.querySelectorAll('.clip')].map(e=>[e,+e.dataset.start,+e.dataset.start+ +e.dataset.duration]),L=Object.values(window.__timelines);
-window.__twShow=t=>{for(const[e,a,b]of C)e.style.visibility=t>=a&&t<b?'visible':'hidden';for(const l of L)l.pause().time(t,false)};
+window.__twShow=t=>{window.__twTime=t;for(const[e,a,b]of C)e.style.visibility=t>=a&&t<b?'visible':'hidden';for(const l of L)l.pause().time(t,false)};
 const s=document.createElement('style');s.textContent='*{pointer-events:auto!important}html{overflow:hidden!important}';document.head.append(s);return true";
 
 /// Opens the page. The answer says whether it has a timeline.

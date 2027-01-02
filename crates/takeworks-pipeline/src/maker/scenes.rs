@@ -14,9 +14,9 @@ use takeworks_media::Whole;
 use takeworks_programs::{Run, arguments};
 use takeworks_sound::{Loudness, PageParts, split_page, stepping_back};
 use takeworks_timeline::{FPS, Media, Page, PageLevels, PageScene, Placed, Timeline};
-use takeworks_video::{StoredTimeline, Video};
+use takeworks_video::{StepName, StoredTimeline, Video};
 
-use super::{Maker, timeline::is_arranged};
+use super::{Maker, check::Shots, timeline::is_arranged, voice::read_json};
 use crate::{Error, Result, work::busy};
 
 /// Sound of the page without its music: all of it, the voice and the effects. Each is a clip in `build`.
@@ -135,6 +135,43 @@ impl Maker {
             _ if whole_sound(&folder).is_none() => Some("The sound of this video is gone, so it cannot be cut."),
             _ => None,
         })
+    }
+
+    /// Why there is no timeline to read or photograph yet, in words that name the next step.
+    pub fn no_timeline_reason(&self) -> &'static str {
+        if let Some(reason) = self.why_no_timeline() {
+            return reason;
+        }
+        let folder = self.production.folder();
+        self.production.read(|video| {
+            if video.by_hand {
+                "This video has nothing on its timeline yet. Add a clip or a photo first."
+            } else if video.version == 0 || !video.steps.is_done(StepName::Visuals) {
+                "The visuals are not drawn yet. Wait for build_visuals to finish, then read the timeline again."
+            } else if !has_scenes(video) {
+                "No timeline yet: run check_video first so the scenes of the page are read, then read the timeline again."
+            } else if whole_sound(&folder).is_none() {
+                "The sound of this video is gone, so it cannot be cut."
+            } else {
+                "No timeline yet."
+            }
+        })
+    }
+
+    /// Keeps the scenes of the page as the photos taken while drawing found them, so the timeline is there before
+    /// the check step runs.
+    pub(super) fn note_scenes(&self) {
+        let folder = self.production.folder().join("shots");
+        let Ok(shots) = read_json::<Shots>(&folder.join("check.json")) else { return };
+        if shots.scenes.is_empty() {
+            return;
+        }
+        let scenes = shots.pictured();
+        self.production.change(|video| {
+            if video.scenes.is_empty() && !video.by_hand {
+                video.scenes = scenes;
+            }
+        });
     }
 
     /// From now on the video has a timeline of its own.

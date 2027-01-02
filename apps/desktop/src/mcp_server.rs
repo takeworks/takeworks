@@ -55,14 +55,14 @@ fn tools() -> Vec<Tool> {
     vec![
         tool(
             "get_timeline",
-            "Read the Studio revision, items with absolute frames and keys, available media and sounds. Frame numbers start at zero.",
+            "Read the Studio revision, items with absolute frames and keys, available media and sounds. Frame numbers start at zero. Available once build_visuals is done; if the scenes are not read yet, call check_video first.",
             json!({"video":v()}),
             &["video"],
             true,
         ),
         tool(
             "get_frame",
-            "Render a Studio frame as JPEG. Use a zero-based frame below the timeline length.",
+            "Render a Studio frame as JPEG. Use a zero-based frame below the timeline length. Available once build_visuals is done; if the scenes are not read yet, call check_video first.",
             json!({"video":v(),"frame":{"type":"integer","minimum":0,"maximum":4294967295u32}}),
             &["video", "frame"],
             true,
@@ -78,7 +78,7 @@ fn tools() -> Vec<Tool> {
         tool("redo", "Redo the last undone Studio timeline edit.", json!({"video":v()}), &["video"], false),
         tool(
             "list_voices",
-            "List voice IDs and local pack status for a language.",
+            "List voice IDs, engines (free local voice and ElevenLabs), readiness and local pack status for a language. Voices with paid=true need an ElevenLabs key the user adds in Settings; without one, engines tells how to turn it on.",
             json!({"language":{"enum":["vi","en"],"type":"string"}}),
             &["language"],
             true,
@@ -318,7 +318,17 @@ impl Server {
                 if name == "install_voice" {
                     return self.api("setup", Some(json!({"item":item}))).await;
                 }
-                self.api(&format!("narrators/{item}"), None).await
+                let mut answer = self.api(&format!("narrators/{item}"), None).await?;
+                let english = item == "english";
+                if let Some(voices) = answer["voices"].as_array_mut() {
+                    for voice in voices {
+                        voice["paid"] = json!(voice["machine"] != true);
+                        if english && let Some(about) = voice["about"].as_str() {
+                            voice["about"] = json!(takeworks_narration::about_in_english(about));
+                        }
+                    }
+                }
+                Ok(answer)
             }
             "list_templates" | "list_music" => {
                 let route = if name == "list_music" { "music" } else { "templates" };
@@ -496,6 +506,23 @@ mod tests {
                     assert_eq!(body, json!({"id":"free"}));
                     Json(json!({"id":"demo","language":"vi","silent":false}))
                 }),
+            )
+            .route(
+                "/api/narrators/english",
+                axum::routing::get(|| async {
+                    Json(json!({
+                        "installed": true,
+                        "engines": [
+                            {"name": "kokoro", "ready": true, "paid": false},
+                            {"name": "elevenlabs", "ready": false, "paid": true,
+                                "why": "No API key. The user can add one in Settings."}
+                        ],
+                        "voices": [
+                            {"id": "kokoro:af_heart", "name": "Heart", "about": "nữ, giọng Mỹ", "machine": true},
+                            {"id": "JBFqnCBsd6RMkjVDRZzb", "name": "George", "about": "nam, giọng Mỹ", "machine": false}
+                        ]
+                    }))
+                }),
             );
         let task = tokio::spawn(async move {
             axum::serve(listener, app).await.unwrap();
@@ -524,6 +551,15 @@ mod tests {
         let voice = client.call_tool(call("set_voice", json!({"video":"demo","id":"free"}))).await.unwrap();
         let report: Value = serde_json::from_str(&voice.content[0].as_text().unwrap().text).unwrap();
         assert_eq!(report["silent"], false);
+        let listed = client.call_tool(call("list_voices", json!({"language":"en"}))).await.unwrap();
+        let listed: Value = serde_json::from_str(&listed.content[0].as_text().unwrap().text).unwrap();
+        assert_eq!(listed["engines"][1]["name"], "elevenlabs");
+        assert_eq!(listed["engines"][1]["ready"], false);
+        assert!(listed["engines"][1]["why"].as_str().is_some_and(|why| why.contains("Settings")));
+        assert_eq!(listed["voices"][0]["paid"], false);
+        assert_eq!(listed["voices"][0]["about"], "female, American");
+        assert_eq!(listed["voices"][1]["paid"], true);
+        assert_eq!(listed["voices"][1]["about"], "male, American");
         task.abort();
     }
 }

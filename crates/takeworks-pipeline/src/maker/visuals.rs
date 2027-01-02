@@ -94,6 +94,7 @@ impl Maker {
             // a caption style that ships with the app looks exactly like in its demo
             self.swap_drawn_captions().await?;
         }
+        self.note_scenes();
         Ok(())
     }
 

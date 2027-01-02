@@ -449,7 +449,9 @@ async fn command(c: &Gateway, id: &str, name: &str, request: Request) -> Reply {
     let input = read_input(request).await?;
     match name {
         "aspect" => return Ok(maker.change_frame(input["aspect"].as_str().unwrap_or_default()).await?.view()),
-        "studio_timeline" => return maker.studio_timeline().await?.ok_or_else(|| refuse("No timeline")),
+        "studio_timeline" => {
+            return maker.studio_timeline().await?.ok_or_else(|| refuse(maker.no_timeline_reason()));
+        }
         "studio_edit" => {
             let result = maker.studio_edit(&input).await?;
             if result.starts_with("Nothing was changed") {
