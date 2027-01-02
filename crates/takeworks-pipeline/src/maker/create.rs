@@ -287,7 +287,7 @@ fn copy_material(from: &Path, to: &Path, id: &str) -> Result<()> {
 
 impl Maker {
     /// Some templates only come in one frame.
-    async fn keep_frame_of_template(&self) -> Result<()> {
+    pub(super) async fn keep_frame_of_template(&self) -> Result<()> {
         if self.look_kit().await? == Some(Kit::Paintings) && self.production.read(|video| video.frame().code != "9x16")
         {
             self.production.change(|video| video.aspect = Some("9x16".into()));

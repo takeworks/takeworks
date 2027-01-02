@@ -14,6 +14,7 @@ use crate::{
 };
 
 mod at_once;
+mod auto_skill;
 mod follow;
 mod killed;
 mod late_footage;

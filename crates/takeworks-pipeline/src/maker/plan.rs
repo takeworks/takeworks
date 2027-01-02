@@ -7,9 +7,10 @@ use std::{collections::BTreeMap, fmt::Write, sync::LazyLock};
 
 use regex::Regex;
 use serde_json::{Map, Value, json};
-use takeworks_prompts::list_footage;
+use takeworks_library::{ChosenTemplate, Template, add_templates, is_auto_pickable, skill_catalog, skill_name};
+use takeworks_prompts::{list_footage, wants_3d};
 use takeworks_sources::{Source, is_youtube, links};
-use takeworks_video::{Message, StepName, Taste, Video, Waiting};
+use takeworks_video::{Language, Message, StepName, Taste, Video, Waiting};
 
 use super::{Maker, Question, cut::clock, reset, talk::said_before};
 use crate::{
@@ -432,6 +433,35 @@ fn arrange(video: &mut Video, calls: Vec<Call>, is_in_request: impl Fn(&str) -> 
     }
 }
 
+/// The skill the planner named, when it may pick one and the slug is a skill it may pick.
+fn picked_skill<'a>(answer: &Map<String, Value>, templates: &'a [Template], may_pick: bool) -> Option<&'a Template> {
+    let slug = answer.get("skill").and_then(Value::as_str).map(str::trim).filter(|slug| !slug.is_empty())?;
+    may_pick.then(|| templates.iter().find(|template| template.slug == slug && is_auto_pickable(template)))?
+}
+
+/// Attaches a skill the planner picked on its own to a video that has none yet. Returns the names it goes by, or
+/// `None` when a skill was already chosen, so a later plan never swaps it.
+fn attach_skill(video: &mut Video, template: &Template, app: Language) -> Option<Vec<String>> {
+    if !video.templates.is_empty() {
+        return None;
+    }
+    let chosen = ChosenTemplate::from(template);
+    let english = template.english.as_ref().and_then(|english| english["name"].as_str()).map(str::to_owned);
+    let names: Vec<String> = [Some(skill_name(template, app.is_english())), Some(template.slug.clone()), english]
+        .into_iter()
+        .flatten()
+        .filter(|name| !name.is_empty())
+        .collect();
+    video.templates = add_templates(std::mem::take(&mut video.templates), std::slice::from_ref(&chosen));
+    video.use_3d |= wants_3d(&video.idea, &video.templates, app);
+    for name in &names {
+        if !video.first_templates.contains(name) {
+            video.first_templates.push(name.clone());
+        }
+    }
+    Some(names)
+}
+
 impl Maker {
     /// Everything the user asked for so far.
     pub(super) async fn full_request(&self) -> Result<String> {
@@ -454,7 +484,12 @@ impl Maker {
         let sources = self.read_sources()?;
         // one question at the very start is fine, after that the person wants to see the video
         let may_ask = !video.messages.iter().any(|message| message.from_agent.0);
-        let prompt = plan_prompt(&video, &sources, &request, &footage, has_video_link, may_ask, self.app_language());
+        let app = self.app_language();
+        let templates = self.with_library(|library| Ok(library.templates()?)).await?;
+        // a skill the user tagged or a project set is never swapped for another, and cut and beat videos keep their way
+        let may_pick = video.templates.is_empty() && !video.is_cut && !video.is_beat;
+        let catalog = if may_pick { skill_catalog(&templates, app.is_english()) } else { String::new() };
+        let prompt = plan_prompt(&video, &sources, &request, &footage, has_video_link, may_ask, app, &catalog);
         // without an answer the usual way is taken
         let answer = self.ask_if_possible(Question::short(120), &prompt).await;
 
@@ -493,7 +528,22 @@ impl Maker {
         }
         let request = bare(&request);
         self.production.change(|video| arrange(video, calls, |text| request.contains(&bare(text))));
-        let said = answer::text(&answer, "say", 600).replace('—', ",");
+        let mut picked = None;
+        if let Some(template) = picked_skill(&answer, &templates, may_pick) {
+            picked = self.production.change(|video| attach_skill(video, template, app).map(|names| names[0].clone()));
+            if picked.is_some() {
+                self.keep_frame_of_template().await?;
+            }
+        }
+        let mut said = answer::text(&answer, "say", 600).replace('—', ",");
+        if let Some(name) = picked.filter(|name| !said.to_lowercase().contains(&name.to_lowercase())) {
+            let note = if video.talk_language(app).is_english() {
+                format!("Using the {name} skill.")
+            } else {
+                format!("Mình dùng skill {name}.")
+            };
+            said = if said.is_empty() { note } else { format!("{said} {note}") };
+        }
         if !said.is_empty() {
             self.say(said);
         }
@@ -545,9 +595,20 @@ impl Maker {
             && !video.recorded
             && !video.voice_swapped
             && about("giọng|thuyết minh|lời đọc|đọc lời|voice|narrat");
+        let asks_style = message.templates.is_empty()
+            && about(
+                r"\b(?:skill|skills|style|styles|template|templates|theme|phong cách|kiểu|mẫu)\b|\b(?:change|switch|try|different|another|new)\s+(?:the\s+)?look\b",
+            );
         if asks_voice {
             voices = self.desk.host.voices(video.language().is_english()).await.unwrap_or_default();
             voices.truncate(40);
+        }
+        let (mut skills, mut skill_slugs) = (String::new(), Vec::new());
+        if asks_style {
+            let english = self.app_language().is_english();
+            let templates = self.with_library(|library| Ok(library.templates()?)).await?;
+            skill_slugs = templates.iter().filter(|t| is_auto_pickable(t)).map(|t| t.slug.clone()).collect();
+            skills = skill_catalog(&templates, english);
         }
         if asks_music || video.is_beat {
             tracks = self.with_library(|library| Ok(library.tracks()?)).await?;
@@ -609,6 +670,14 @@ impl Maker {
                 ));
             }
         }
+        if !skills.is_empty() {
+            tools.push((
+                "use_skill",
+                format!(
+                    "Switch this video to another whole skill (style) when the person clearly asks for a different style or names one. Write the slug of ONE skill from the list below. Leave it out when they only ask about the current style, or when the message already has a #skill. Skills:\n{skills}"
+                ),
+            ));
+        }
         if message.from_user.0 && !message.text.is_empty() {
             tools.push(("remember", "NOT a task; add it ALONGSIDE another tool. Only when this message reveals a lasting taste that surely fits all their later videos, such as a phrase they hate, always short sentences, a colour they dislike. One short general sentence in the language they write in, with no scene or detail of this video. If it only fixes this video, is a one-time change of style, or is already in their STYLE, leave this key out.".into()));
         }
@@ -648,13 +717,18 @@ JSON: keys are tool names, values are strings: the part of the request meant for
         let is_voice =
             |id: &str| id == "off" || voices.iter().any(|voice| voice.id == id) || id == "free" && has_free_voice;
         let is_music = |code: &str| code == "auto" || is_mood(code) || tracks.iter().any(|track| track.code == code);
+        let is_skill = |slug: &str| skill_slugs.iter().any(|known| known == slug);
         let keeps = |name: &str, fits: &dyn Fn(&str) -> bool| chosen.get(name).and_then(Value::as_str).is_none_or(fits);
-        let (keeps_voice, keeps_music) = (keeps("change_voice", &is_voice), keeps("change_music", &is_music));
+        let (keeps_voice, keeps_music, keeps_skill) =
+            (keeps("change_voice", &is_voice), keeps("change_music", &is_music), keeps("use_skill", &is_skill));
         if !keeps_voice {
             chosen.remove("change_voice");
         }
         if !keeps_music {
             chosen.remove("change_music");
+        }
+        if !keeps_skill {
+            chosen.remove("use_skill");
         }
         Ok(Some(chosen).filter(|chosen| !chosen.is_empty()))
     }
@@ -683,6 +757,7 @@ fn plan_prompt(
     has_video_link: bool,
     may_ask: bool,
     app: takeworks_video::Language,
+    skills: &str,
 ) -> String {
     let templates = video.templates.iter().map(|template| {
         let mut line = template.name.clone();
@@ -698,6 +773,14 @@ fn plan_prompt(
     });
     let templates = templates.collect::<Vec<_>>().join("; ");
     let templates = if templates.is_empty() { templates } else { format!("They chose templates: {templates}") };
+    let skills = if skills.trim().is_empty() {
+        String::new()
+    } else {
+        format!(
+            "\nSkills you may pick on your own for the whole video, one line each (slug: name. description [clock: seconds] [type] [needs: what the user has to bring]):\n{skills}Pick at most ONE skill that clearly fits this video and write its slug as \"skill\". Respect [needs]: never pick a skill that needs footage, files, screenshots, links or facts the request does not provide. Prefer null over a weak match, and leave \"skill\" out when they already chose a skill.\n"
+        )
+    };
+    let skill_json = if skills.is_empty() { "" } else { r#", "skill": null"# };
     let usable =
         |tool: &Tool| *tool != Tool::Export && (has_video_link || !(CUT.contains(tool) || BEAT.contains(tool)));
     let tools: String =
@@ -726,7 +809,7 @@ fn plan_prompt(
 <request>
 {request}
 </request>
-{footage}{templates}
+{footage}{templates}{skills}
 State:
 {}
 
@@ -742,7 +825,7 @@ How to think
 - {asking}
 - "music": the mood of the background music the app will write, the one that fits this subject best: {}.
 - "say": one or two plain {language} sentences telling them what you understood and how you will do it. No tool names, no em dashes, no questions.
-JSON: {{"say": "...", "calls": [{{"tool": "...", "input": {{"instructions": ""}}, "view": false}}], "music": "..."{ask}}}"#,
+JSON: {{"say": "...", "calls": [{{"tool": "...", "input": {{"instructions": ""}}, "view": false}}], "music": "..."{skill_json}{ask}}}"#,
         state(video, sources),
         list_moods()
     )
@@ -923,5 +1006,76 @@ mod tests {
         plan(&mut video, vec![call("no_voice", json!({}), false)]);
         assert!(video.steps.is_done(StepName::Script));
         assert!(!video.steps.has_begun(StepName::Voice) && !video.steps.has_begun(StepName::Visuals));
+    }
+
+    fn skill(slug: &str, name: &str) -> Template {
+        Template {
+            slug: slug.into(),
+            name: name.into(),
+            description: "A look".into(),
+            look: "Chalk on a board".into(),
+            ..Template::default()
+        }
+    }
+
+    fn named(slug: &str) -> Map<String, Value> {
+        json!({"skill": slug}).as_object().unwrap().clone()
+    }
+
+    #[test]
+    fn the_planner_may_pick_only_a_listed_skill_and_only_when_it_may() {
+        let rule =
+            Template { slug: "safezone".into(), name: "SafeZone".into(), rules: "x".into(), ..Template::default() };
+        let all = vec![skill("chalkboard", "Chalkboard"), rule];
+        assert_eq!(picked_skill(&named("chalkboard"), &all, true).map(|t| t.slug.as_str()), Some("chalkboard"));
+        assert!(picked_skill(&named("unknown"), &all, true).is_none(), "unknown slug is ignored");
+        assert!(picked_skill(&named("safezone"), &all, true).is_none(), "a rule-only skill is never picked");
+        assert!(picked_skill(&named("chalkboard"), &all, false).is_none(), "tagged already, or a cut or beat video");
+        assert!(picked_skill(&json!({"skill": null}).as_object().unwrap().clone(), &all, true).is_none());
+        assert!(picked_skill(&Map::new(), &all, true).is_none());
+    }
+
+    #[test]
+    fn a_picked_skill_is_attached_without_overwriting_a_chosen_one() {
+        let template = skill("chalkboard", "Chalkboard");
+        let mut fresh = video("a lesson about fractions");
+        assert_eq!(attach_skill(&mut fresh, &template, Language::English).unwrap(), ["Chalkboard", "chalkboard"]);
+        assert_eq!(fresh.templates.len(), 1);
+        assert_eq!(fresh.templates[0].slug, "chalkboard");
+        assert_eq!(fresh.templates[0].look, "Chalk on a board");
+        assert_eq!(fresh.first_templates, ["Chalkboard", "chalkboard"]);
+        assert!(!fresh.use_3d);
+
+        let mut tagged = video("a lesson about fractions");
+        tagged.templates.push(ChosenTemplate {
+            slug: "promo".into(),
+            name: "Promo".into(),
+            look: "Bright".into(),
+            ..ChosenTemplate::default()
+        });
+        assert!(attach_skill(&mut tagged, &template, Language::English).is_none());
+        assert_eq!(tagged.templates.len(), 1);
+        assert_eq!(tagged.templates[0].slug, "promo");
+    }
+
+    #[test]
+    fn a_skill_with_a_3d_look_turns_3d_on() {
+        let mut template = skill("solid", "Solid");
+        template.look = "Bold 3D solids that float".into();
+        let mut video = video("explain gravity");
+        assert!(!video.use_3d);
+        attach_skill(&mut video, &template, Language::English);
+        assert!(video.use_3d);
+    }
+
+    #[test]
+    fn the_skill_catalog_is_offered_only_when_it_may_pick() {
+        let empty = video("a promo for my app");
+        let catalog = "- promo: Promo. Sell something\n";
+        let prompt = plan_prompt(&empty, &[], "a promo for my app", "", false, false, Language::English, catalog);
+        assert!(prompt.contains("- promo: Promo. Sell something"), "{prompt}");
+        assert!(prompt.contains("Pick at most ONE skill") && prompt.contains(r#""skill": null"#), "{prompt}");
+        let prompt = plan_prompt(&empty, &[], "a promo for my app", "", false, false, Language::English, "");
+        assert!(!prompt.contains("Skills you may pick") && !prompt.contains(r#""skill""#), "{prompt}");
     }
 }

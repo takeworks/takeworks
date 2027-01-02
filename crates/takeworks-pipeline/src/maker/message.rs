@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use serde_json::{Map, Value, json};
 use takeworks_agent::turn::Inbox;
-use takeworks_library::ChosenTemplate;
+use takeworks_library::{ChosenTemplate, add_templates, is_auto_pickable, skill_name};
 use takeworks_page::{captions::CaptionStyle, looks::Look};
 use takeworks_prompts::{MentionScope, TemplatePart, describe_mentions, message_request};
 use takeworks_video::{Message, MusicChoice, Request, Score, StepName, StepState, Waiting};
@@ -144,7 +144,7 @@ impl Maker {
     }
 
     /// Deals with one message while no agent is drawing.
-    pub(super) async fn answer_message(&self, message: Message) -> Result<()> {
+    pub(super) async fn answer_message(&self, mut message: Message) -> Result<()> {
         if self.has_timeline() {
             return self.answer_by_hand(&message).await;
         }
@@ -176,6 +176,7 @@ impl Maker {
                 return self.take_another_way(&message, tools);
             }
         }
+        self.take_offered_skill(&mut message, chosen.as_ref()).await?;
         if self.apply_drawn_templates(&message, text.is_empty(), &extra).await? {
             return Ok(());
         }
@@ -245,6 +246,39 @@ impl Maker {
             self.change_pictures(&message, &request).await?;
         } else if !changes_words && wish(&chosen, "answer").is_none() {
             self.say(FOR_LATER);
+        }
+        Ok(())
+    }
+
+    /// A skill the agent offered with `use_skill`: kept by the video and carried by the message, as if the person
+    /// had typed it with `#`. The same path then applies it, with undo history and a word to the user.
+    async fn take_offered_skill(&self, message: &mut Message, chosen: Option<&Map<String, Value>>) -> Result<()> {
+        let Some(slug) = chosen.and_then(|tools| wish(tools, "use_skill")).filter(|_| message.templates.is_empty())
+        else {
+            return Ok(());
+        };
+        let english = self.app_language().is_english();
+        let templates = self.with_library(|library| Ok(library.templates()?)).await?;
+        let Some(template) = templates.iter().find(|t| t.slug == slug && is_auto_pickable(t)) else { return Ok(()) };
+        let picked = ChosenTemplate::from(template);
+        let name = skill_name(template, english);
+        self.production.change(|video| {
+            video.templates = add_templates(std::mem::take(&mut video.templates), std::slice::from_ref(&picked));
+            if let Some(stored) = video.messages.iter_mut().find(|other| other.at == message.at) {
+                stored.templates = add_templates(std::mem::take(&mut stored.templates), std::slice::from_ref(&picked));
+            }
+        });
+        message.templates = add_templates(std::mem::take(&mut message.templates), &[picked]);
+        let mentioned = chosen
+            .and_then(|tools| wish(tools, "answer"))
+            .is_some_and(|said| said.to_lowercase().contains(&name.to_lowercase()));
+        if !mentioned {
+            let is_english = self.production.read(|video| video.talk_language(self.app_language()).is_english());
+            self.say(if is_english {
+                format!("Using the {name} skill.")
+            } else {
+                format!("Mình dùng skill {name}.")
+            });
         }
         Ok(())
     }
