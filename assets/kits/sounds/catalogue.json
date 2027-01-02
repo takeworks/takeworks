@@ -853,5 +853,243 @@
    "about": "a single tick, counting",
    "group": "accent"
   }
+ },
+ {
+  "name": "ui-click",
+  "group": "giao diện",
+  "about": "bấm nút giao diện gọn sắc",
+  "ambient": false,
+  "duration": 0.09,
+  "peak_at": 0.006,
+  "source": "kit/click.ogg (adh.dreaming, https://freesound.org/people/adh.dreaming/sounds/671105/) via Barty-Bart/motion-graphics",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "a crisp interface button or mouse click",
+   "group": "interface"
+  }
+ },
+ {
+  "name": "ui-select",
+  "group": "giao diện",
+  "about": "chọn mục, di chuột qua nút",
+  "ambient": false,
+  "duration": 0.04,
+  "peak_at": 0.005,
+  "source": "select_001, Kenney Interface Sounds (https://kenney.nl/assets/interface-sounds) via Barty-Bart/motion-graphics",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "a tight UI hover or item select",
+   "group": "interface"
+  }
+ },
+ {
+  "name": "ui-toggle",
+  "group": "giao diện",
+  "about": "gạt nút bật tắt trên giao diện",
+  "ambient": false,
+  "duration": 0.1,
+  "peak_at": 0.005,
+  "source": "toggle_001, Kenney Interface Sounds (https://kenney.nl/assets/interface-sounds) via Barty-Bart/motion-graphics",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "flipping a UI toggle switch",
+   "group": "interface"
+  }
+ },
+ {
+  "name": "ui-pop",
+  "group": "giao diện",
+  "about": "thẻ hoặc hộp thoại bật hiện nhẹ",
+  "ambient": false,
+  "duration": 0.21,
+  "peak_at": 0.067,
+  "source": "fs-824189-pop-in-sfx (Sadiquecat, https://freesound.org/people/Sadiquecat/sounds/824189/) via Barty-Bart/motion-graphics",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "a UI card or toast popping smoothly into view",
+   "group": "interface"
+  }
+ },
+ {
+  "name": "ui-pluck",
+  "group": "giao diện",
+  "about": "chạm nhẹ thẻ, bấm chip gọn",
+  "ambient": false,
+  "duration": 0.1,
+  "peak_at": 0.005,
+  "source": "pluck_001, Kenney Interface Sounds (https://kenney.nl/assets/interface-sounds) via Barty-Bart/motion-graphics",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "a light tactile UI pluck or chip tap",
+   "group": "interface"
+  }
+ },
+ {
+  "name": "ui-open",
+  "group": "giao diện",
+  "about": "mở rộng bảng, cửa sổ phóng ra",
+  "ambient": false,
+  "duration": 0.25,
+  "peak_at": 0.247,
+  "source": "maximize_001, Kenney Interface Sounds (https://kenney.nl/assets/interface-sounds) via Barty-Bart/motion-graphics",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "a panel or window expanding open",
+   "group": "interface"
+  }
+ },
+ {
+  "name": "ui-close",
+  "group": "giao diện",
+  "about": "thu gọn bảng, đóng cửa sổ",
+  "ambient": false,
+  "duration": 0.25,
+  "peak_at": 0.005,
+  "source": "minimize_001, Kenney Interface Sounds (https://kenney.nl/assets/interface-sounds) via Barty-Bart/motion-graphics",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "a panel or window collapsing shut",
+   "group": "interface"
+  }
+ },
+ {
+  "name": "ui-confirm",
+  "group": "giao diện",
+  "about": "xác nhận hoàn thành, tích xanh",
+  "ambient": false,
+  "duration": 0.28,
+  "peak_at": 0.005,
+  "source": "confirmation_001, Kenney Interface Sounds (https://kenney.nl/assets/interface-sounds) via Barty-Bart/motion-graphics",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "a clean two-tone confirmation or completed step",
+   "group": "interface"
+  }
+ },
+ {
+  "name": "notify",
+  "group": "giao diện",
+  "about": "chuông thông báo dịu nhẹ",
+  "ambient": false,
+  "duration": 0.69,
+  "peak_at": 0.297,
+  "source": "fs-571513 (LegitCheese, https://freesound.org/people/LegitCheese/sounds/571513/) via Barty-Bart/motion-graphics",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "a soft notification bell chime",
+   "group": "interface"
+  }
+ },
+ {
+  "name": "typing",
+  "group": "giao diện",
+  "about": "gõ phím vào ô nhập hoặc cửa sổ lệnh",
+  "ambient": false,
+  "duration": 1.0,
+  "peak_at": 0.474,
+  "source": "fs-323432-typing (Alivvie, https://freesound.org/people/Alivvie/sounds/323432/) via Barty-Bart/motion-graphics",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "a crisp keyboard typing burst in an input or terminal",
+   "group": "interface"
+  }
+ },
+ {
+  "name": "data-reveal",
+  "group": "giao diện",
+  "about": "dữ liệu số hoặc biểu đồ chạy hiện ra",
+  "ambient": false,
+  "duration": 2.03,
+  "peak_at": 1.167,
+  "source": "fs-511418 (Sky_Motion, https://freesound.org/people/Sky_Motion/sounds/511418/) via Barty-Bart/motion-graphics",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "a digital readout or chart data revealing",
+   "group": "interface"
+  }
+ },
+ {
+  "name": "soft-whoosh",
+  "group": "chuyển động",
+  "about": "lướt gió êm khi chuyển thẻ hoặc máy quay",
+  "ambient": false,
+  "duration": 0.4,
+  "peak_at": 0.096,
+  "source": "fs830856 (MeanRaccoon, https://freesound.org/people/MeanRaccoon/sounds/830856/) via Barty-Bart/motion-graphics",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "a smooth airy whoosh for UI or camera moves",
+   "group": "motion"
+  }
+ },
+ {
+  "name": "swipe",
+  "group": "chuyển động",
+  "about": "vuốt chuyển thẻ hoặc trang gọn",
+  "ambient": false,
+  "duration": 0.84,
+  "peak_at": 0.11,
+  "source": "fs-702773 (LilMati, https://freesound.org/people/LilMati/sounds/702773/) via Barty-Bart/motion-graphics",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "a clean swipe transition across cards or pages",
+   "group": "motion"
+  }
+ },
+ {
+  "name": "subtle-riser",
+  "group": "chuyển động",
+  "about": "dâng nhẹ trước lúc mở màn hay hé lộ",
+  "ambient": false,
+  "duration": 2.01,
+  "peak_at": 1.95,
+  "source": "kit/riser.ogg (BeaconStudio, https://freesound.org/people/BeaconStudio/sounds/859482/) via Barty-Bart/motion-graphics",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "a smooth subtle swell building to a reveal",
+   "group": "motion"
+  }
+ },
+ {
+  "name": "soft-impact",
+  "group": "va chạm",
+  "about": "chạm trầm êm khi thẻ hoặc tiêu đề đáp xuống",
+  "ambient": false,
+  "duration": 0.27,
+  "peak_at": 0.054,
+  "source": "kit/impact.ogg (peoplearehappy, https://freesound.org/people/peoplearehappy/sounds/841274/) via Barty-Bart/motion-graphics",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "a warm soft thud when a card or headline lands",
+   "group": "impact"
+  }
+ },
+ {
+  "name": "glitch",
+  "group": "nhấn",
+  "about": "nhiễu số rất ngắn, báo lỗi kỹ thuật",
+  "ambient": false,
+  "duration": 0.02,
+  "peak_at": 0.005,
+  "source": "glitch_002, Kenney Interface Sounds (https://kenney.nl/assets/interface-sounds) via Barty-Bart/motion-graphics",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "a crisp micro digital glitch or error flick",
+   "group": "accent"
+  }
+ },
+ {
+  "name": "room-tone",
+  "group": "không khí",
+  "about": "tiếng phòng yên tĩnh nền cho cảnh nói chuyện",
+  "ambient": true,
+  "duration": 8.0,
+  "peak_at": 0.0,
+  "source": "fs-426767 (cMilan, https://freesound.org/people/cMilan/sounds/426767/) via Barty-Bart/motion-graphics",
+  "licence": "CC0 1.0",
+  "en": {
+   "about": "quiet indoor room tone under speech or clean UI",
+   "group": "air"
+  }
  }
 ]

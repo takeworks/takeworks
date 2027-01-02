@@ -61,3 +61,20 @@ All of them are CC0 1.0: free to use, change and sell, with no credit needed. Th
 | pop | synthesized for TakeWorks |
 | ding | synthesized for TakeWorks |
 | tick | synthesized for TakeWorks |
+| ui-click | kit/click.ogg (adh.dreaming, https://freesound.org/people/adh.dreaming/sounds/671105/) via Barty-Bart/motion-graphics |
+| ui-select | select_001, Kenney Interface Sounds (https://kenney.nl/assets/interface-sounds) via Barty-Bart/motion-graphics |
+| ui-toggle | toggle_001, Kenney Interface Sounds (https://kenney.nl/assets/interface-sounds) via Barty-Bart/motion-graphics |
+| ui-pop | fs-824189-pop-in-sfx (Sadiquecat, https://freesound.org/people/Sadiquecat/sounds/824189/) via Barty-Bart/motion-graphics |
+| ui-pluck | pluck_001, Kenney Interface Sounds (https://kenney.nl/assets/interface-sounds) via Barty-Bart/motion-graphics |
+| ui-open | maximize_001, Kenney Interface Sounds (https://kenney.nl/assets/interface-sounds) via Barty-Bart/motion-graphics |
+| ui-close | minimize_001, Kenney Interface Sounds (https://kenney.nl/assets/interface-sounds) via Barty-Bart/motion-graphics |
+| ui-confirm | confirmation_001, Kenney Interface Sounds (https://kenney.nl/assets/interface-sounds) via Barty-Bart/motion-graphics |
+| notify | fs-571513 (LegitCheese, https://freesound.org/people/LegitCheese/sounds/571513/) via Barty-Bart/motion-graphics |
+| typing | fs-323432-typing (Alivvie, https://freesound.org/people/Alivvie/sounds/323432/) via Barty-Bart/motion-graphics |
+| data-reveal | fs-511418 (Sky_Motion, https://freesound.org/people/Sky_Motion/sounds/511418/) via Barty-Bart/motion-graphics |
+| soft-whoosh | fs830856 (MeanRaccoon, https://freesound.org/people/MeanRaccoon/sounds/830856/) via Barty-Bart/motion-graphics |
+| swipe | fs-702773 (LilMati, https://freesound.org/people/LilMati/sounds/702773/) via Barty-Bart/motion-graphics |
+| subtle-riser | kit/riser.ogg (BeaconStudio, https://freesound.org/people/BeaconStudio/sounds/859482/) via Barty-Bart/motion-graphics |
+| soft-impact | kit/impact.ogg (peoplearehappy, https://freesound.org/people/peoplearehappy/sounds/841274/) via Barty-Bart/motion-graphics |
+| glitch | glitch_002, Kenney Interface Sounds (https://kenney.nl/assets/interface-sounds) via Barty-Bart/motion-graphics |
+| room-tone | fs-426767 (cMilan, https://freesound.org/people/cMilan/sounds/426767/) via Barty-Bart/motion-graphics |

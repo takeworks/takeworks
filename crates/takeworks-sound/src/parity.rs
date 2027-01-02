@@ -228,7 +228,8 @@ fn a_voice_that_does_not_fit_the_script_is_refused() {
 #[test]
 fn effects_are_read_the_same_way() {
     let catalogue = Catalogue::read(sounds()).unwrap();
-    assert_eq!(catalogue.guide(), CASES.guide);
+    // newer shipped sounds are appended after the recorded baseline catalogue
+    assert!(catalogue.guide().starts_with(&CASES.guide));
     // the lists of older videos have the old names
     assert_eq!(catalogue.get("da-roi").unwrap().name, catalogue.get("stone-drop").unwrap().name);
     let folder = tempfile::tempdir().unwrap();
@@ -240,6 +241,56 @@ fn effects_are_read_the_same_way() {
     }
     let broken = PageSounds::read("<script id='sound-effects'>[</script>", 9.0, folder.path(), &catalogue);
     assert!(broken.sounds.is_empty() && broken.problems.len() == 1);
+}
+
+#[test]
+fn every_shipped_sound_loads_and_decodes_cleanly() {
+    let dir = sounds();
+    let catalogue = Catalogue::read(dir).unwrap();
+    let all = catalogue.sounds();
+    assert!(all.len() >= 74, "expected curated UI/motion sounds in catalogue");
+    let stop = Stop::default();
+    let empty_build = tempfile::tempdir().unwrap();
+    let mut seen = std::collections::HashSet::new();
+    for sound in all {
+        assert!(seen.insert(sound.name.as_str()), "duplicate sound {}", sound.name);
+        assert!(!sound.about.is_empty(), "missing description for {}", sound.name);
+        let file = dir.join("audio").join(format!("{}.flac", sound.name));
+        assert!(file.is_file(), "missing audio file {}", file.display());
+        let decoded = crate::program::decode(&stop, &file, &[], (1, RATE as u32), None)
+            .unwrap_or_else(|e| panic!("failed to decode {}: {e}", sound.name));
+        assert!(!decoded.is_empty(), "empty audio for {}", sound.name);
+        let actual_dur = decoded.len() as f64 / RATE;
+        let listed_dur = sound.duration.as_f64().expect("numeric duration");
+        assert!(
+            (actual_dur - listed_dur).abs() <= 0.03,
+            "{}: listed duration {listed_dur} vs decoded {actual_dur:.3}",
+            sound.name
+        );
+        if sound.ambient {
+            assert_eq!(sound.peak_at, 0.0, "ambient sound {} should have peak_at 0.0", sound.name);
+        } else {
+            assert!(
+                (0.0..=actual_dur + 0.01).contains(&sound.peak_at),
+                "{}: peak_at {} outside 0..={actual_dur:.3}",
+                sound.name,
+                sound.peak_at
+            );
+        }
+        let block = if sound.ambient {
+            format!(
+                r#"<script type="application/json" id="sound-effects">[{{"t": 1.0, "until": 4.0, "name": "{}", "volume": 0.4}}]</script>"#,
+                sound.name
+            )
+        } else {
+            format!(
+                r#"<script type="application/json" id="sound-effects">[{{"t": 1.0, "name": "{}", "volume": 0.5}}]</script>"#,
+                sound.name
+            )
+        };
+        let parsed = PageSounds::read(&block, 10.0, empty_build.path(), &catalogue);
+        assert!(parsed.problems.is_empty() && parsed.sounds.len() == 1, "{}: {:?}", sound.name, parsed.problems);
+    }
 }
 
 /// How loud a stretch of a file is, 0 to 1.

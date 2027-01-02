@@ -61,6 +61,11 @@ impl Catalogue {
         self.0.iter().map(row).collect()
     }
 
+    /// Every shipped sound in catalog order.
+    pub fn sounds(&self) -> &[Sound] {
+        &self.0
+    }
+
     /// Reads the list in the folder with the sounds.
     pub fn read(sounds: &Path) -> Result<Self> {
         read_json(&sounds.join("catalogue.json")).map(Self)

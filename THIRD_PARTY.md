@@ -15,6 +15,7 @@ TakeWorks is AGPL-3.0. What is listed here belongs to others and keeps its own l
 | MediaPipe Selfie Segmentation, the fallback model that separates a person from the background (`crates/takeworks-cutout/model`), by Google (ONNX export by onnx-community) | Apache-2.0 |
 | sea-g2p (`vendor/sea-g2p`), by Phạm Nguyễn Ngọc Bảo, with one small change | Apache-2.0 |
 | tinyasr, which hears speech, at the commit named in `Cargo.toml` (the release on crates.io is GPL-3.0-or-later) | Apache-2.0 |
+| Product explainer & motion B-roll skills (`skills/product-journey`, `skills/hype-launch`, `skills/product-demo`, `skills/motion-broll`), adapted from `Barty-Bart/motion-graphics` by Bart | MIT |
 | Rust packages in `Cargo.lock` | mostly MIT or Apache-2.0. cssparser, dtoa-short, option-ext and selectors: MPL-2.0. webpki-root-certs: CDLA-Permissive-2.0. kamadak-exif: BSD-2-Clause |
 
 ## Programs shipped inside the app
@@ -43,7 +44,7 @@ All under the SIL Open Font License 1.1: Anton, Be Vietnam Pro, Fraunces, JetBra
 
 ## Sounds
 
-Everything in `assets/kits/sounds` is CC0 1.0: made for TakeWorks, or from OpenGameArt packs by rubberduck and laleksic. The source of each file is in `SOURCES.md` there. The music is composed by the app itself.
+Everything in `assets/kits/sounds` is CC0 1.0: made for TakeWorks, from OpenGameArt packs by rubberduck and laleksic, or from CC0 1.0 UI/motion packs by Kenney (`kenney.nl`) and Freesound contributors curated via `Barty-Bart/motion-graphics`. The source of each file is in `SOURCES.md` there. The music is composed by the app itself.
 
 ## Names and logos
 
