@@ -16,6 +16,12 @@ use crate::{Error, RATE, Result, Stop, even::even, page::STEP};
 const SOFT: u64 = 192;
 /// Samples of one channel for a picture.
 pub const PICTURE: u64 = 1600;
+/// Short fade at the edges of a bleep, so nothing clicks: 10 ms.
+const BLEEP_FADE: f64 = 0.010;
+/// Frequency of the gentle tone a bleep plays.
+const BLEEP_HZ: f64 = 1000.0;
+/// Level of that tone, clear without clipping.
+const BLEEP_LEVEL: f64 = 0.18;
 /// Samples of one channel that are made at a time.
 const CHUNK: u64 = 48_000;
 /// Bytes before the first sample of a file from [`header`].
@@ -157,6 +163,17 @@ fn straight<T: Copy + Into<f64>>(values: &[T], step: u64, at: u64) -> f64 {
     value(i) * (1.0 - part) + value(i + 1) * part
 }
 
+/// A stretch of the finished sound replaced by a gentle 1 kHz tone or clean silence.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Bleep {
+    /// First sample of the video to redact.
+    pub start: u64,
+    /// Sample after the last one to redact.
+    pub end: u64,
+    /// A gentle 1 kHz tone, or silence.
+    pub tone: bool,
+}
+
 /// All the sound of a video.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Arrangement {
@@ -164,6 +181,8 @@ pub struct Arrangement {
     pub parts: Vec<Part>,
     /// Length of the video in samples of one channel.
     pub length: u64,
+    /// Stretches of the finished mix replaced by a bleep, whatever is heard under them.
+    pub bleeps: Vec<Bleep>,
 }
 
 /// Its files, opened once.
@@ -270,7 +289,30 @@ impl Open<'_> {
                 to[1] += f64::from(sample[1]) * gain;
             }
         }
+        for bleep in &self.0.bleeps {
+            redact(&mut mixed, from, *bleep);
+        }
         Ok(mixed)
+    }
+}
+
+/// Replaces the stretch of `mixed` that falls inside `bleep` with its tone or silence, with short fades at the edges.
+#[expect(clippy::cast_precision_loss, reason = "a video is not that long")]
+fn redact(mixed: &mut [[f64; 2]], from: u64, bleep: Bleep) {
+    let (start, end) = (bleep.start.max(from), bleep.end.min(from + mixed.len() as u64));
+    if start >= end || bleep.end <= bleep.start {
+        return;
+    }
+    let rate = f64::from(RATE);
+    let (first, last) = (bleep.start as f64 / rate, bleep.end as f64 / rate);
+    let fade = BLEEP_FADE.min((last - first) / 3.0).max(0.001);
+    for at in start..end {
+        let t = at as f64 / rate;
+        let env = ((t - first) / fade).min((last - t) / fade).clamp(0.0, 1.0);
+        let tone = if bleep.tone { BLEEP_LEVEL * (std::f64::consts::TAU * BLEEP_HZ * t).sin() } else { 0.0 };
+        for channel in &mut mixed[(at - from) as usize] {
+            *channel = *channel * (1.0 - env) + tone * env;
+        }
     }
 }
 
@@ -296,7 +338,8 @@ mod tests {
         let file = home.path().join("a.wav");
         write_stereo(&file, &(0..96_000).map(|i| [f64::from(i % 1000) / 2000.0, -0.25]).collect()).unwrap();
         let fades = Part { fade_in: 5000, fade_out: 9000, ..part(&file, 30_000, 1000, 50_000) };
-        let all = Arrangement { parts: vec![part(&file, 0, 7, 60_000), fades], length: 2 * SECOND };
+        let all =
+            Arrangement { parts: vec![part(&file, 0, 7, 60_000), fades], length: 2 * SECOND, ..Arrangement::default() };
         let whole = all.read(0, u64::MAX).unwrap();
         assert_eq!(whole.len() as u64, all.bytes());
         for (from, to) in [(0, 10), (3, 47), (44, 48), (45, 90_001), (130_003, 130_004), (380_000, 999_999)] {
@@ -313,14 +356,14 @@ mod tests {
         let home = tempfile::tempdir().unwrap();
         let file = home.path().join("a.wav");
         write_stereo(&file, &vec![[0.5, 0.5]; 96_000]).unwrap();
-        let one = Arrangement { parts: vec![part(&file, 0, 0, SECOND)], length: SECOND };
+        let one = Arrangement { parts: vec![part(&file, 0, 0, SECOND)], length: SECOND, ..Arrangement::default() };
         let first = Part { is_continued: true, ..part(&file, 0, 0, 20_000) };
         let second = Part { goes_on: true, ..part(&file, 20_000, 20_000, SECOND - 20_000) };
-        let split = Arrangement { parts: vec![first, second], length: SECOND };
+        let split = Arrangement { parts: vec![first, second], length: SECOND, ..Arrangement::default() };
         assert_eq!(samples(&one), samples(&split));
 
         let cut = [part(&file, 0, 0, 20_000), part(&file, 20_000, 50_000, SECOND - 20_000)];
-        let cut = samples(&Arrangement { parts: cut.into(), length: SECOND });
+        let cut = samples(&Arrangement { parts: cut.into(), length: SECOND, ..Arrangement::default() });
         let largest = cut.windows(3).map(|w| (i32::from(w[2]) - i32::from(w[0])).abs()).max().unwrap();
         assert!(largest < 200 && cut[40_000].abs() < 200, "{largest}");
         assert_eq!(cut[20_000], 16383, "it is as loud as the file elsewhere");
@@ -332,7 +375,7 @@ mod tests {
         let file = home.path().join("a.wav");
         write_stereo(&file, &vec![[0.5, 0.5]; 48_000]).unwrap();
         let quiet = Part { volume: 0.5, fade_in: 12_000, fade_out: 24_000, ..part(&file, 0, 0, SECOND) };
-        let heard = samples(&Arrangement { parts: vec![quiet], length: SECOND });
+        let heard = samples(&Arrangement { parts: vec![quiet], length: SECOND, ..Arrangement::default() });
         let at = |sample: usize| f64::from(heard[sample * 2]) / 16384.0;
         assert!(
             (at(6000) - 0.25).abs() < 0.001 && (at(18_000) - 0.5).abs() < 0.001 && (at(36_000) - 0.25).abs() < 0.001
@@ -340,12 +383,53 @@ mod tests {
         // one that changes goes straight from picture to picture
         let volumes: std::sync::Arc<[f64]> = (0..=30).map(|picture| f64::from(picture) / 30.0).collect();
         let rising = Part { volumes: Some(volumes), ..part(&file, 0, 0, SECOND) };
-        let heard = samples(&Arrangement { parts: vec![rising], length: SECOND });
+        let heard = samples(&Arrangement { parts: vec![rising], length: SECOND, ..Arrangement::default() });
         let at = |sample: usize| f64::from(heard[sample * 2]) / 16384.0;
         assert!([4000, 12_000, 24_800, 47_000].iter().all(|i| (at(*i) - *i as f64 / 48_000.0).abs() < 0.001));
         // what is not there is silent
-        let missing = Arrangement { parts: vec![part(&home.path().join("no.wav"), 0, 0, SECOND)], length: 100 };
+        let missing = Arrangement {
+            parts: vec![part(&home.path().join("no.wav"), 0, 0, SECOND)],
+            length: 100,
+            ..Arrangement::default()
+        };
         assert_eq!(samples(&missing), [0; 200]);
+    }
+
+    #[test]
+    fn a_bleep_replaces_only_its_stretch_with_a_gentle_tone_or_silence() {
+        let home = tempfile::tempdir().unwrap();
+        let file = home.path().join("speech.wav");
+        // 3 seconds of a 300 Hz tone at 0.35, clearly different from the 1000 Hz bleep.
+        let hum = |i: u64| (std::f64::consts::TAU * 300.0 * i as f64 / 48_000.0).sin() * 0.35;
+        write_stereo(&file, &(0..3 * SECOND).map(|i| [hum(i), hum(i)]).collect()).unwrap();
+        let bleeps =
+            vec![Bleep { start: 24_000, end: 48_000, tone: true }, Bleep { start: 72_000, end: 96_000, tone: false }];
+        let mix = Arrangement { parts: vec![part(&file, 0, 0, 3 * SECOND)], length: 3 * SECOND, bleeps };
+        let heard = samples(&mix);
+        assert_eq!(heard.len(), 6 * SECOND as usize, "the length and the sync stay exact");
+        let hz = |from: u64, to: u64| {
+            let left: Vec<i16> = heard[(from as usize * 2)..(to as usize * 2)].iter().step_by(2).copied().collect();
+            let crossings = left.windows(2).filter(|w| w[0] < 0 && w[1] >= 0).count();
+            crossings as f64 / ((to - from) as f64 / 48_000.0)
+        };
+        let rms = |from: u64, to: u64| {
+            let left: Vec<i16> = heard[(from as usize * 2)..(to as usize * 2)].iter().step_by(2).copied().collect();
+            let sum: f64 = left.iter().map(|v| (f64::from(*v) / 32768.0).powi(2)).sum();
+            (sum / left.len() as f64).sqrt()
+        };
+        assert!((hz(4_800, 19_200) - 300.0).abs() < 15.0, "before the bleep it is unchanged");
+        assert!((hz(28_800, 43_200) - 1000.0).abs() < 20.0, "the bleep is a 1000 Hz tone");
+        assert!(rms(28_800, 43_200) > 0.08 && rms(28_800, 43_200) < 0.25);
+        assert!(rms(76_800, 91_200) < 0.001, "the mute bleep is clean silence");
+        assert!((hz(105_600, 134_400) - 300.0).abs() < 15.0, "after it the sound is back");
+        // a player reading in small pieces hears exactly the same, also across the edges
+        let whole = mix.read(0, u64::MAX).unwrap();
+        for (from, to) in
+            [(0, 30), (44, 44 + 44), (HEADER + 95_990, HEADER + 96_010), (HEADER + 48_000, HEADER + 48_010)]
+        {
+            let piece = mix.read(from, to).unwrap();
+            assert_eq!(piece, whole[from as usize..(to as usize).min(whole.len())], "{from}");
+        }
     }
 
     #[test]
@@ -356,14 +440,16 @@ mod tests {
         write_stereo(&file, &(0..5 * 48_000).map(|i| [tone(i), tone(i)]).collect()).unwrap();
         // three at once are louder than a file can say
         let parts = vec![part(&file, 0, 0, 5 * SECOND); 3];
-        Arrangement { parts, length: 5 * SECOND }.write(&target, &Stop::default()).unwrap();
+        Arrangement { parts, length: 5 * SECOND, ..Arrangement::default() }.write(&target, &Stop::default()).unwrap();
         let words = arguments!["-hide_banner", "-i", &target, "-af", "ebur128", "-f", "null", "-"];
         let printed = Run::new("ffmpeg", words).wait(&Stop::default()).unwrap().errors;
         let loudness = printed.rsplit_once("I:").unwrap().1.split_whitespace().next().unwrap().parse::<f64>().unwrap();
         assert!((loudness + 14.0).abs() < 1.0, "{loudness}");
         assert_eq!(Wav::read(&target).unwrap().samples.len(), 10 * SECOND as usize);
 
-        Arrangement { parts: Vec::new(), length: SECOND }.write(&target, &Stop::default()).unwrap();
+        Arrangement { parts: Vec::new(), length: SECOND, ..Arrangement::default() }
+            .write(&target, &Stop::default())
+            .unwrap();
         assert!(Wav::read(&target).unwrap().samples.iter().all(|sample| *sample == 0));
         assert!(!target.with_extension("raw").exists());
     }
@@ -389,7 +475,7 @@ mod tests {
         let half = blend / 2;
         let a = Part { blend_out: blend, ..part(&file_a, 0, 0, cut + half) };
         let b = Part { blend_in: blend, ..part(&file_b, cut - half, cut - half, cut + half) };
-        let mix = Arrangement { parts: vec![a.clone(), b.clone()], length: 2 * SECOND };
+        let mix = Arrangement { parts: vec![a.clone(), b.clone()], length: 2 * SECOND, ..Arrangement::default() };
         let pcm = samples(&mix);
         let left: Vec<f64> = pcm.iter().step_by(2).map(|s| f64::from(*s) / 32768.0).collect();
         let rms = |slice: &[f64]| (slice.iter().map(|s| s * s).sum::<f64>() / slice.len() as f64).sqrt();

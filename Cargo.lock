@@ -5534,6 +5534,7 @@ dependencies = [
  "regex",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "takeworks-cut",
  "takeworks-faces",
  "takeworks-library",

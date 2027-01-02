@@ -6,7 +6,8 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use takeworks_sound::Catalogue;
 use takeworks_timeline::{
-    CaptionLook, Command, Copy, CutSpan, FPS, Kind, Media, Refused, Timeline, Track, Word, transcript_of,
+    BleepStyle, CaptionLook, Command, Copy, CutSpan, FPS, Kind, Media, Refused, Timeline, Track, Word,
+    match_bleep_words, transcript_of,
 };
 
 use super::{
@@ -75,10 +76,26 @@ struct WordCut {
     fillers: bool,
 }
 
+/// A bleep it asks for: sensitive words or phrases heard on the timeline, explicit picture ranges, or both.
+#[derive(Deserialize)]
+struct BleepWish {
+    #[serde(default)]
+    ranges: Vec<CutSpan>,
+    #[serde(default)]
+    words: Vec<String>,
+    #[serde(default)]
+    style: BleepStyle,
+    #[serde(default)]
+    ids: Vec<String>,
+    #[serde(default)]
+    clear: bool,
+}
+
 enum Step {
     Do(Box<Command>),
     Caption(Captions),
     WordCut(WordCut, HashMap<String, Vec<Word>>),
+    Bleep(BleepWish, HashMap<String, Vec<Word>>),
     NoOp,
     Use(Use, Box<Media>),
 }
@@ -138,7 +155,8 @@ impl Maker {
             let needs_words = command["do"] == "hear_words"
                 || (command["do"] == "cut_words"
                     && (command["silences"].as_bool().unwrap_or(false)
-                        || command["fillers"].as_bool().unwrap_or(false)));
+                        || command["fillers"].as_bool().unwrap_or(false)))
+                || (command["do"] == "bleep" && command["words"].as_array().is_some_and(|words| !words.is_empty()));
             if needs_words && heard.is_none() {
                 match self.hear_all_talking().await {
                     Ok(map) => heard = Some(map),
@@ -162,6 +180,10 @@ impl Maker {
                 {
                     WordCut::deserialize(command)
                         .map(|wish| Step::WordCut(wish, heard.clone().unwrap_or_default()))
+                        .map_err(|e| e.to_string())
+                } else if command["do"] == "bleep" && command.get("words").is_some() {
+                    BleepWish::deserialize(command)
+                        .map(|wish| Step::Bleep(wish, heard.clone().unwrap_or_default()))
                         .map_err(|e| e.to_string())
                 } else {
                     maker.read_step(command)
@@ -304,6 +326,17 @@ fn apply(timeline: &mut Timeline, steps: &[Step], base: u64, place: &mut usize) 
                 }
                 if !ranges.is_empty() {
                     timeline.apply(&[Command::CutWords { ranges }], None)?;
+                }
+            }
+            Step::Bleep(wish, heard) => {
+                let mut ranges = wish.ranges.clone();
+                if !wish.words.is_empty() {
+                    let transcript = transcript_of(timeline, heard);
+                    ranges.extend(match_bleep_words(&transcript, &wish.words));
+                }
+                if !ranges.is_empty() || wish.clear {
+                    let bleep = Command::Bleep { ranges, style: wish.style, ids: wish.ids.clone(), clear: wish.clear };
+                    timeline.apply(&[bleep], None)?;
                 }
             }
             Step::Do(command) => timeline.apply(std::slice::from_ref(&**command), None)?,
@@ -579,5 +612,44 @@ mod tests {
         apply(&mut timeline, &[step], 2, &mut 0).unwrap();
         let final_texts: Vec<String> = transcript_of(&timeline, &heard).words.into_iter().map(|w| w.text).collect();
         assert_eq!(final_texts, ["world.", "Bye."]);
+    }
+
+    #[test]
+    fn an_agent_can_bleep_spoken_words_and_explicit_ranges() {
+        let mut timeline = Timeline::default();
+        let mut clip = media("talk", Kind::Video, 300);
+        clip.sound = true;
+        let steps = [Step::Use(wish(json!({"footage": "talk"})), clip)];
+        apply(&mut timeline, &steps, 0, &mut 0).unwrap();
+        let m_id = timeline.media[0].id.clone();
+        let heard = HashMap::from([(
+            m_id,
+            vec![
+                Word { text: "My".into(), start: 10, end: 18 },
+                Word { text: "password".into(), start: 20, end: 40 },
+                Word { text: "is".into(), start: 42, end: 50 },
+                Word { text: "John".into(), start: 60, end: 72 },
+                Word { text: "Doe".into(), start: 74, end: 90 },
+            ],
+        )]);
+        // `do: bleep` with words matches them case-insensitively against what is heard.
+        let command = json!({"do": "bleep", "words": ["Password", "john doe"], "style": "mute"});
+        let wish: BleepWish = serde_json::from_value(command).unwrap();
+        let step = Step::Bleep(wish, heard.clone());
+        apply(&mut timeline, &[step], 1, &mut 0).unwrap();
+        let bleeps = &timeline.items[0].bleeps;
+        assert_eq!(bleeps.len(), 2, "{bleeps:?}");
+        assert_eq!((bleeps[0].start, bleeps[0].end), (20, 40));
+        assert_eq!((bleeps[1].start, bleeps[1].end), (60, 90));
+        assert!(bleeps.iter().all(|bleep| bleep.style == BleepStyle::Mute));
+        assert_eq!(timeline.frames(), 300, "a bleep never changes the length");
+
+        // Explicit ranges are accepted the same way, and clearing removes them.
+        let clear = json!({"do": "bleep", "ranges": [{"start": 100, "end": 120}], "style": "tone", "clear": true});
+        let step = Step::Bleep(serde_json::from_value(clear).unwrap(), HashMap::new());
+        apply(&mut timeline, &[step], 2, &mut 0).unwrap();
+        assert_eq!(timeline.items[0].bleeps.len(), 1);
+        assert_eq!((timeline.items[0].bleeps[0].start, timeline.items[0].bleeps[0].end), (100, 120));
+        assert_eq!(timeline.items[0].bleeps[0].style, BleepStyle::Tone);
     }
 }

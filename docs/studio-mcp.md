@@ -31,3 +31,8 @@ Studio accepts 1 to 200 operations per batch. Use `get_timeline` again after an 
 - `record_voice` runs the current audio step. Use `set_voice` to switch narration on first. Manual timelines, recordings, cuts and beat montages do not support this scripted narration switch.
 - `update_script` takes the current array of lines as `base` and the replacement array as `script`. Include the video ID.
 - Pair `list_music` with `set_music` using a track code. Pair `list_templates` with `apply_template` using a slug. Applying a template sends the same tagged message as the app and may invoke the configured agent.
+
+## Pre-publish redaction & quality verification
+
+- Use `edit_timeline` with `{"do":"bleep","words":["secret","john doe"],"style":"tone"}` (or `"style":"mute"`, or explicit frame `"ranges":[{"start":60,"end":90}]`) to censor spoken words without shifting video timing. Use `{"do":"blur_faces","ids":["i3"],"mode":"all"}` or `"mode":"others"` (keep the primary speaker sharp, blur bystanders; `"mode":"off"` clears it).
+- After `export_video`, call `verify_video` with `{"video":"demo"}` (optional `target_lufs`, `lufs_tolerance`, `max_true_peak_dbtp`, `require_audio`, `include_strip: true`) to get structured stream, A/V drift, LUFS loudness, true-peak clipping, black/frozen frame checks, and (on re-export) a before/after comparison strip JPEG.

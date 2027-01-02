@@ -99,6 +99,7 @@ fn every_picture_of_a_film_is_the_right_one() {
         fills: true,
         dress: Dress::default(),
         poses: Vec::new(),
+        blurs: Vec::new(),
     };
     // the start, one that begins between two whole pictures, the shortest one, the very end, and a cut that is none
     let mut shots = vec![shot(0, 7), shot(22, 20), shot(61, 3), shot(80, 10), shot(30, 5), shot(35, 5)];
@@ -134,6 +135,7 @@ fn a_film_at_another_speed_shows_the_right_pictures() {
         fills: true,
         dress: Dress::default(),
         poses: Vec::new(),
+        blurs: Vec::new(),
     };
     // whole and from the middle, long enough for two parts, and one that goes on where another ends
     let shots = [
@@ -177,7 +179,17 @@ fn a_film_at_another_speed_shows_the_right_pictures() {
         };
         let (from, still) = (at - shot.length, Pose { x: 0.5, y: 0.5, scale: 1.0, rotation: 0.0, opacity: 1.0 });
         let poses = vec![still; shot.length as usize];
-        Layer { file: shot.file.clone(), x: 0, y: 0, from, until: at, size, poses, picture: Some(picture) }
+        Layer {
+            file: shot.file.clone(),
+            x: 0,
+            y: 0,
+            from,
+            until: at,
+            size,
+            poses,
+            picture: Some(picture),
+            blurs: Vec::new(),
+        }
     });
     Film { shots: &below, layers: &layers, size, work: &work }.draw(&sound, &target, &desk.stop, &|_| ()).unwrap();
     assert_levels(&desk.levels(&target), &expected);
@@ -199,6 +211,7 @@ fn a_layer_is_there_for_exactly_its_pictures() {
         fills: true,
         dress: Dress::default(),
         poses: Vec::new(),
+        blurs: Vec::new(),
     });
     let white = desk.path("white.png");
     let words = arguments!["-f", "lavfi", "-i", "color=white:s=40x40,format=rgba", "-frames:v", "1", &white];
@@ -212,6 +225,7 @@ fn a_layer_is_there_for_exactly_its_pictures() {
         size: Size { width: 40, height: 40 },
         poses: Vec::new(),
         picture: None,
+        blurs: Vec::new(),
     };
     // over a cut, over the border of two parts, and one that lies next to where the pictures are measured
     let layers = [layer(140, 25, 33), layer(140, 638, 643), layer(-20, 0, 740)];
@@ -286,6 +300,7 @@ fn what_moves_is_at_its_place_in_every_picture() {
         fills: true,
         dress: Dress::default(),
         poses,
+        blurs: Vec::new(),
     };
     let layer = Layer {
         file: white,
@@ -296,6 +311,7 @@ fn what_moves_is_at_its_place_in_every_picture() {
         size: Size { width: 40, height: 40 },
         poses: poses.clone(),
         picture: None,
+        blurs: Vec::new(),
     };
     let film = |name: &str, shots: &[Shot], layers: &[Layer]| {
         let target = desk.path(name);
@@ -402,6 +418,7 @@ fn a_clip_over_a_film_shows_the_right_picture_of_it() {
         fills: true,
         dress,
         poses: Vec::new(),
+        blurs: Vec::new(),
     });
     let sound = desk.path("sound.wav");
     let silence = arguments!["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", "25", &sound];
@@ -424,6 +441,7 @@ fn a_clip_over_a_film_shows_the_right_picture_of_it() {
             size,
             poses,
             picture: Some(LayerPicture { speed: 100, first: Some(15), fills: false, is_clear: false, dress }),
+            blurs: Vec::new(),
         };
         // the same over the border of two parts, where it holds its last picture for a moment
         let late = Layer {
@@ -461,6 +479,7 @@ fn one_shot_goes_over_into_the_next() {
         dress: Dress::default(),
         poses: Vec::new(),
         change: None,
+        blurs: Vec::new(),
     };
     let still = Pose { x: 0.5, y: 0.5, scale: 1.0, rotation: 0.0, opacity: 1.0 };
     let clear = |opacity| Pose { opacity, ..still };
@@ -502,4 +521,102 @@ fn one_shot_goes_over_into_the_next() {
     // a JPEG goes from 0 to 255
     let wanted = (mixed(8, 1.0, part(8)) - 16) * 255 / 219;
     assert!(seen.abs_diff(wanted) <= 6, "{seen} and not {wanted}");
+}
+
+#[test]
+fn part_cache_reuses_unchanged_parts_and_busts_on_edits_or_input_changes() {
+    let desk = Desk::new();
+    let source_a = desk.film("source-a.mp4", "320x180", 45, "");
+    let source_b = desk.film("source-b.mp4", "320x180", 45, "");
+    desk.copy(&source_a, "a", 1.5);
+    desk.copy(&source_b, "b", 1.5);
+
+    let sound = desk.path("sound.wav");
+    let silence = arguments!["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", "3", &sound];
+    Run::ffmpeg(silence).wait(&desk.stop).unwrap();
+
+    let white = desk.path("white.png");
+    Run::ffmpeg(arguments!["-f", "lavfi", "-i", "color=white:s=40x40,format=rgba", "-frames:v", "1", &white])
+        .wait(&desk.stop)
+        .unwrap();
+
+    let shot = |clip: &str| Shot {
+        file: desk.clip(clip),
+        from: 0,
+        since: 0,
+        speed: 100,
+        length: 45,
+        until: None,
+        fills: true,
+        dress: Dress::default(),
+        poses: Vec::new(),
+        change: None,
+        blurs: Vec::new(),
+    };
+    let shots = [shot("a"), shot("b")];
+    let size = Size { width: 320, height: 180 };
+    let cache = desk.path("part-cache");
+    let work = desk.path("work");
+    let target = desk.path("out.mp4");
+
+    // (a) First render misses both parts; second identical render hits both parts.
+    let first = Film { shots: &shots, layers: &[], size, work: &work }
+        .draw_cached(&sound, &target, &cache, &desk.stop, &|_| ())
+        .unwrap();
+    assert_eq!((first.total_parts, first.cached_parts, first.rendered_parts), (2, 0, 2));
+    let baseline_levels = desk.levels(&target);
+
+    let second = Film { shots: &shots, layers: &[], size, work: &work }
+        .draw_cached(&sound, &target, &cache, &desk.stop, &|_| ())
+        .unwrap();
+    assert_eq!((second.total_parts, second.cached_parts, second.rendered_parts), (2, 2, 0));
+    assert_levels(&desk.levels(&target), &baseline_levels);
+
+    // (b) Adding a layer only over the second part re-renders only part 2 and reuses part 1.
+    let overlay = Layer {
+        file: white,
+        x: 140,
+        y: 70,
+        from: 50,
+        until: 65,
+        size: Size { width: 40, height: 40 },
+        poses: Vec::new(),
+        picture: None,
+        blurs: Vec::new(),
+    };
+    let edited = Film { shots: &shots, layers: &[overlay], size, work: &work }
+        .draw_cached(&sound, &target, &cache, &desk.stop, &|_| ())
+        .unwrap();
+    assert_eq!((edited.total_parts, edited.cached_parts, edited.rendered_parts), (2, 1, 1));
+    let edited_levels = desk.levels(&target);
+    assert!(edited_levels[55] > 220, "overlay appears on part 2: {}", edited_levels[55]);
+    assert_levels(&edited_levels[..45], &baseline_levels[..45]);
+
+    // (c) Modifying input clip `a` busts part 1 cache cleanly while still reusing part 2.
+    let bright_a = desk.path("bright-a.mp4");
+    let words = arguments![
+        "-f",
+        "lavfi",
+        "-i",
+        "color=white:s=320x180:r=30,format=yuv420p",
+        "-frames:v",
+        "45",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "ultrafast",
+        "-crf",
+        "12",
+        &bright_a
+    ];
+    Run::ffmpeg(words).wait(&desk.stop).unwrap();
+    fs::copy(&bright_a, desk.clip("a")).unwrap();
+
+    let busted = Film { shots: &shots, layers: &[], size, work: &work }
+        .draw_cached(&sound, &target, &cache, &desk.stop, &|_| ())
+        .unwrap();
+    assert_eq!((busted.total_parts, busted.cached_parts, busted.rendered_parts), (2, 1, 1));
+    let busted_levels = desk.levels(&target);
+    assert!(busted_levels[10] > 220, "modified clip a must be re-rendered: {}", busted_levels[10]);
+    assert_levels(&busted_levels[45..], &baseline_levels[45..]);
 }

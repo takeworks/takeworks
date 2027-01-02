@@ -29,7 +29,7 @@ mod stems;
 mod voice;
 mod wav;
 
-pub use arrange::{Arrangement, HEADER, PICTURE, Part, WavFile};
+pub use arrange::{Arrangement, Bleep, HEADER, PICTURE, Part, WavFile};
 pub use clear_voice::{Strength as VoiceStrength, clear_voice};
 pub use effects::{Catalogue, Effect, PageSounds, Sound};
 pub use error::Error;

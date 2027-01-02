@@ -2,7 +2,13 @@
 
 use std::fmt::Write;
 
-use crate::{LayerPicture, Size, film::timed, moves, moves::Pose};
+use crate::{
+    LayerPicture, Size,
+    film::timed,
+    moves,
+    moves::Pose,
+    redact::{BlurBox, face_blur_filter},
+};
 
 /// How much larger than the frame the blurred picture is, so that its soft edges are not seen.
 const LARGER: f64 = 1.25;
@@ -179,6 +185,7 @@ impl Dress {
         frame: Size,
         (input, name): (&str, &str),
         from: u32,
+        blurs: &[BlurBox],
     ) -> (String, (f64, f64)) {
         let size = self.seen(fills, poses, frame);
         let Size { width, height } = size;
@@ -194,8 +201,15 @@ impl Dress {
             Some(first) => (timed(first, speed) + ",", ",tpad=stop=-1:stop_mode=clone"),
             None => (String::new(), ""),
         };
+        let blur_stage = if blurs.is_empty() {
+            String::new()
+        } else {
+            let blur = face_blur_filter(blurs, &format!("{name}fb"));
+            let pad = if first.is_none() { "tpad=stop=-1:stop_mode=clone," } else { "" };
+            format!("{pad}format=yuv420p,{blur},")
+        };
         let mut graph = format!(
-            "[{input}]{timed}{}{mixed}scale={width}:{height}:force_original_aspect_ratio={shape}{back},scale=out_color_matrix=bt709:out_range=tv,format=yuva444p,setsar=1{held}",
+            "[{input}]{timed}{blur_stage}{}{mixed}scale={width}:{height}:force_original_aspect_ratio={shape}{back},scale=out_color_matrix=bt709:out_range=tv,format=yuva444p,setsar=1{held}",
             self.cut()
         );
         if is_clear && (self.colours.is_some() || self.round > 0.0) {

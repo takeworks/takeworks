@@ -1,12 +1,13 @@
 //! What a timeline sounds like and looks like as a file.
 
 use std::{
+    collections::HashMap,
     fs,
     path::Path,
     sync::{Arc, PoisonError},
 };
 
-use takeworks_media::{Backdrop, Change, Dress, Film, Pose, Shot, Size};
+use takeworks_media::{Backdrop, BlurBox, Change, Dress, Film, Pose, Shot, Size};
 use takeworks_programs::Stop;
 use takeworks_sound::{Arrangement, Part};
 use takeworks_timeline::{Behind, ClearVoice, Copy, Crossing, FPS, Fit, Item, Kind, Placed, Timeline, Track, Way};
@@ -17,11 +18,12 @@ use super::{
     check::remove_folder,
     clear_voice,
     export::{WORK, new_work},
-    rounded,
+    redact,
     scenes::{FILM, Side, has_scenes, lowered, under_speech},
     sped::{AllSped, make_sped},
     spill::{ranges, shift},
     timeline::{has_changed, is_arranged},
+    verify::{finalize_export_verification, snapshot_previous_export},
 };
 use crate::{Error, Result, work::busy};
 
@@ -64,6 +66,11 @@ pub(super) fn dress(placed: &Placed) -> Dress {
 }
 
 pub(super) fn shot(folder: &Path, placed: &Placed) -> Shot {
+    shot_with_blurs(folder, placed, Vec::new())
+}
+
+/// The shot of one item, with the face blur boxes that were found for it.
+fn shot_with_blurs(folder: &Path, placed: &Placed, blurs: Vec<BlurBox>) -> Shot {
     let mut poses = poses(placed.poses());
     let mut dress = dress(placed);
     if placed.item.hidden {
@@ -84,6 +91,7 @@ pub(super) fn shot(folder: &Path, placed: &Placed) -> Shot {
             dress,
             poses,
             change: None,
+            blurs: Vec::new(),
         };
     }
     let kind = if placed.media.kind == Kind::Image { "jpg" } else { "mp4" };
@@ -98,22 +106,29 @@ pub(super) fn shot(folder: &Path, placed: &Placed) -> Shot {
         dress,
         poses,
         change: None,
+        blurs,
     }
 }
 
 /// The whole main track, one shot after the other. Where an item goes over into the next, both are in one shot.
 pub(super) fn shots(folder: &Path, timeline: &Timeline) -> Vec<Shot> {
+    shots_with_blurs(folder, timeline, &HashMap::new())
+}
+
+/// The same, with the face blur boxes of every item, counted from its first picture.
+fn shots_with_blurs(folder: &Path, timeline: &Timeline, blurs: &HashMap<String, Vec<BlurBox>>) -> Vec<Shot> {
     let (placed, crossings) = (timeline.placed(), timeline.crossings());
     let mut shots = Vec::new();
+    let blurred = |part: &Placed| blurs.get(&part.item.id).cloned().unwrap_or_default();
     for part in placed.iter().filter(|part| part.item.track == Track::Main) {
-        let whole = shot(folder, part);
+        let whole = shot_with_blurs(folder, part, blurred(part));
         let before = crossings.iter().find(|crossing| crossing.second.item.id == part.item.id);
         let after = crossings.iter().find(|crossing| crossing.first.item.id == part.item.id);
         if let Some(crossing) = before {
             let (half, first) = (crossing.half, crossing.first);
             // a clip that is at its end stands still
             let until = (first.media.frames > 0 && !first.media.is_scene()).then(|| first.item.frames_of(first.media));
-            let going = shot(folder, &first);
+            let going = shot_with_blurs(folder, &first, blurred(&first));
             let going = Shot { until: going.until.or(until), ..going };
             let going = going.piece(i64::from(first.item.length - half), 2 * half);
             let change = Change { next: whole.piece(-i64::from(half), 2 * half), ways: crossing.poses().map(poses) };
@@ -262,7 +277,7 @@ fn arrangement(timeline: &Timeline, folder: &Path, side: Side, said: &[(u32, u32
             Part { file, volume: one.volume * level, volumes, ..one.clone() }
         })
     });
-    Arrangement { parts: parts.collect(), length: samples(end) }
+    Arrangement { parts: parts.collect(), length: samples(end), bleeps: redact::bleeps(&placed, end) }
 }
 
 /// What a file of a timeline shows.
@@ -363,30 +378,35 @@ impl Maker {
         self.production.step("Mixing the sound");
         let production = self.production.clone();
         let maker = self.clone();
-        let megabytes = busy(move |stop| {
+        let report = busy(move |stop| {
             let Some(timeline) = video.timeline.known() else { return Err(Error::NotRecorded("no timeline".into())) };
             let build = folder.join("build");
             fs::create_dir_all(&build)?;
+            let previous = snapshot_previous_export(&folder, &target);
             // the mix of a page an agent drew is still needed for the next cut
             let sound = build.join("timeline.wav");
             clear_voice::make_clear_voice(timeline, &folder, stop)?;
             make_sped(timeline, &folder, stop)?;
             arrangement(timeline, &folder, Side::Now, &ranges(&video.sentences)).write(&sound, stop)?;
             production.step("Rendering 0%");
-            let shots = shots(&folder, timeline);
+            let blurs = redact::face_blurs(timeline, &folder, stop);
+            let shots = shots_with_blurs(&folder, timeline, &blurs);
             let frame = video.frame();
             let size = Size { width: frame.width, height: frame.height };
-            let layers = maker.layers_on(timeline, frame, None)?;
+            let layers = maker.layers_with_blurs(timeline, frame, None, &blurs)?;
             let film = Film { shots: &shots, layers: &layers, size, work: &new_work(&folder)? };
-            film.draw(&sound, &target, stop, &|done| production.step(&format!("Rendering {:.0}%", done * 100.0)))?;
+            let cache = build.join("part-cache");
+            film.draw_cached(&sound, &target, &cache, stop, &|done| {
+                production.step(&format!("Rendering {:.0}%", done * 100.0))
+            })?;
             remove_folder(&folder.join(WORK))?;
-            #[expect(clippy::cast_precision_loss, reason = "a file is not that large")]
-            let megabytes = fs::metadata(&target)?.len() as f64 / 1e6;
-            Ok(rounded(megabytes, 1))
+            production.step("Checking the file");
+            finalize_export_verification(&folder, &target, previous.as_deref(), stop)
         })
         .await?;
         self.production.change(|video| {
-            video.mp4 = Some(ExportedFile { version, mb: megabytes, ..ExportedFile::default() });
+            video.mp4 =
+                Some(ExportedFile { version, mb: report.mb, warnings: report.warnings, ..ExportedFile::default() });
         });
         Ok(())
     }
@@ -475,6 +495,27 @@ mod tests {
         let seen: Vec<_> =
             shots.iter().map(|shot| (shot.from, shot.length, shot.change.as_ref().map(|c| c.next.from))).collect();
         assert_eq!(seen, [(10, 76, None), (86, 8, Some(-4)), (4, 1, None), (5, 8, Some(-4)), (4, 56, None)]);
+    }
+
+    #[test]
+    fn face_blur_boxes_reach_the_shot_and_are_cut_with_it() {
+        let mut timeline = Timeline::default();
+        let id = timeline.add_media(Media { clip: "a".into(), footage: "a".into(), frames: 100, ..Media::default() });
+        let add = serde_json::json!([{"do": "add", "media": id}]);
+        timeline.apply(&serde_json::from_value::<Vec<_>>(add).unwrap(), None).unwrap();
+        let item = timeline.items[0].id.clone();
+        let box_ = BlurBox { start_frame: 10, end_frame: 60, x: 20, y: 30, width: 100, height: 100, strength: 0.6 };
+        let mut blurs = HashMap::new();
+        blurs.insert(item.clone(), vec![box_]);
+        let found = shots_with_blurs(Path::new(""), &timeline, &blurs);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].blurs, vec![box_]);
+        // a piece of the shot keeps only the part of the box that falls inside it, moved to its own pictures
+        let piece = found[0].piece(20, 50);
+        assert_eq!(piece.blurs.len(), 1);
+        assert_eq!((piece.blurs[0].start_frame, piece.blurs[0].end_frame), (0, 40));
+        // the same without a blur map: no boxes
+        assert!(shots(Path::new(""), &timeline).iter().all(|shot| shot.blurs.is_empty()));
     }
 
     /// How loud each second of a mix is.
@@ -733,6 +774,49 @@ mod tests {
             let meant = 1.0 / times;
             assert!((middle - meant).abs() < 0.04, "clear_voice at {times}x: {middle:.3}s vs {meant:.3}s");
         }
+    }
+
+    #[test]
+    fn a_bleep_on_the_timeline_is_heard_in_the_mix_and_keeps_its_length() {
+        let home = tempfile::tempdir().unwrap();
+        let folder = home.path();
+        let stop = Stop::default();
+        fs::create_dir_all(folder.join("build")).unwrap();
+        let source = folder.join("build/clip-talk.wav");
+        Run::ffmpeg(arguments![
+            "-f",
+            "lavfi",
+            "-i",
+            "aevalsrc='0.35*sin(2*PI*300*t)':s=48000:d=4",
+            "-ac",
+            "2",
+            &source
+        ])
+        .wait(&stop)
+        .unwrap();
+        let media = Media { id: "talk".into(), clip: "talk".into(), frames: 120, sound: true, ..Media::default() };
+        let item = Item { id: "i1".into(), media: "talk".into(), length: 120, ..Item::default() };
+        let mut timeline = Timeline { media: vec![media], items: vec![item], ..Timeline::default() };
+        let before = arrangement(&timeline, folder, Side::Now, &[]);
+        assert!(before.bleeps.is_empty());
+        timeline
+            .apply(
+                &[takeworks_timeline::Command::Bleep {
+                    ranges: vec![takeworks_timeline::CutSpan::new(30, 60)],
+                    style: takeworks_timeline::BleepStyle::Tone,
+                    ids: Vec::new(),
+                    clear: false,
+                }],
+                None,
+            )
+            .unwrap();
+        let bleeped = arrangement(&timeline, folder, Side::Now, &[]);
+        assert_eq!(bleeped.length, before.length, "the bleep never changes the length");
+        assert_eq!(bleeped.bleeps.len(), 1);
+        assert!((height(&bleeped, 0.2, 0.8) - 300.0).abs() < 20.0, "before the bleep it is the clip");
+        assert!((height(&bleeped, 1.2, 1.8) - 1000.0).abs() < 30.0, "inside the bleep it is a 1 kHz tone");
+        assert!((height(&bleeped, 2.2, 2.8) - 300.0).abs() < 20.0, "after it the clip is back");
+        assert!((height(&before, 1.2, 1.8) - 300.0).abs() < 20.0);
     }
 
     #[test]

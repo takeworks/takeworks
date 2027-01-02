@@ -57,6 +57,7 @@ pub(super) fn draw_fill_in_cover(source: &Path, folder: &Path, frame: Frame, sto
         fills: true,
         dress: Dress::default(),
         poses: Vec::new(),
+        blurs: Vec::new(),
     };
     shot.draw_first(size, (&[], 0), &pictures.join(COVER), stop)?;
     Ok(())

@@ -7,6 +7,7 @@ use std::{
     time::Duration,
 };
 
+#[cfg(test)]
 use regex::Regex;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -357,7 +358,8 @@ pub(super) fn remove_folder(folder: &Path) -> Result<()> {
 }
 
 /// Moments that stand still or are black, in what ffmpeg prints about a video.
-pub(super) fn still_moments(printed: &str) -> Vec<String> {
+#[cfg(test)]
+fn still_moments(printed: &str) -> Vec<String> {
     let found = Regex::new(r"(freeze|black)_start:\s*([\d.]+)").expect("the pattern is right");
     let told = found.captures_iter(printed).filter_map(|found| {
         let second: f64 = found[2].parse().ok()?;

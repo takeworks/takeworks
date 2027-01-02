@@ -12,8 +12,8 @@ use takeworks_video::{ExportedFile, StepName};
 
 use super::{
     Maker,
-    check::{remove_folder, still_moments},
-    rounded,
+    check::remove_folder,
+    verify::{finalize_export_verification, snapshot_previous_export},
 };
 use crate::{Error, Result, work::busy};
 
@@ -39,11 +39,18 @@ impl Maker {
         self.attach_edits()?;
         self.mix_effects().await?;
         let file = self.file();
+        let folder = self.production.folder();
+        let previous = snapshot_previous_export(&folder, &file);
         self.record_page(file.clone()).await?;
         self.production.step("Checking the file");
-        let (megabytes, warnings) = busy(move |stop| inspect(&file, stop)).await?;
+        let report = busy(move |stop| finalize_export_verification(&folder, &file, previous.as_deref(), stop)).await?;
         self.production.change(|video| {
-            let file = ExportedFile { version: video.version, mb: megabytes, warnings, ..ExportedFile::default() };
+            let file = ExportedFile {
+                version: video.version,
+                mb: report.mb,
+                warnings: report.warnings,
+                ..ExportedFile::default()
+            };
             video.mp4 = Some(file);
         });
         Ok(())
@@ -150,14 +157,4 @@ fn not_exported(e: takeworks_programs::Error) -> Error {
         takeworks_programs::Error::Failed { reason, .. } => Error::NotRecorded(reason),
         other => other.into(),
     }
-}
-
-/// The size of a file in MB, and the moments that stand still or are black.
-fn inspect(file: &Path, stop: &Stop) -> Result<(f64, Vec<String>)> {
-    let filter = "scale=270:-1,freezedetect=n=0.0003:d=2,blackdetect=d=0.3:pix_th=0.02";
-    let words = arguments!["-hide_banner", "-i", file, "-vf", filter, "-an", "-f", "null", "-"];
-    let printed = Run::new("ffmpeg", words).patience(Duration::from_secs(120)).wait(stop)?;
-    #[expect(clippy::cast_precision_loss, reason = "a file is not that large")]
-    let megabytes = fs::metadata(file)?.len() as f64 / 1e6;
-    Ok((rounded(megabytes, 1), still_moments(&printed.errors)))
 }
