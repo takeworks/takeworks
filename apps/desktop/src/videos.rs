@@ -754,8 +754,7 @@ mod path_tests {
         let file = home.path().join("clip.mp4");
         std::fs::write(&file, b"x").unwrap();
         assert!(checked_path(&json!({"path": file})).is_ok());
-        let relative = file.strip_prefix("/").unwrap();
-        assert!(checked_path(&json!({"path": relative})).is_err(), "a relative path is refused");
+        assert!(checked_path(&json!({"path": "clip.mp4"})).is_err(), "a relative path is refused");
         assert!(checked_path(&json!({"path": home.path()})).is_err(), "a folder is refused");
         assert!(checked_path(&json!({"path": home.path().join("missing.mp4")})).is_err(), "a missing file is refused");
         assert!(checked_path(&json!({"path": ""})).is_err());
