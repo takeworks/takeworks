@@ -56,6 +56,56 @@ const DRAWINGS: Record<string, ReactNode> = {
   "myth-buster": <g className="flipOver">
     <rect width="180" height="320" fill="#f0c65f" /><g fill="#2b1d2b"><path d={FACE} transform="translate(0 32)" /><path d={FACE} transform="matrix(-1 0 0 1 180 32)" /></g>
   </g>,
+  "product-journey": <>
+    <rect width="180" height="320" fill="#0c0c0e" />
+    <g fill="#24242a"><circle cx="30" cy="40" r="1.5" /><circle cx="90" cy="40" r="1.5" /><circle cx="150" cy="40" r="1.5" /><circle cx="30" cy="110" r="1.5" /><circle cx="90" cy="110" r="1.5" /><circle cx="150" cy="110" r="1.5" /><circle cx="30" cy="180" r="1.5" /><circle cx="90" cy="180" r="1.5" /><circle cx="150" cy="180" r="1.5" /><circle cx="30" cy="250" r="1.5" /><circle cx="90" cy="250" r="1.5" /><circle cx="150" cy="250" r="1.5" /></g>
+    <rect x="24" y="64" width="84" height="30" rx="15" fill="#1c1c1f" stroke="#2c2c2e" strokeWidth="2" />
+    <rect x="28" y="68" width="52" height="22" rx="11" fill="#0a84ff" />
+    <path d="M84 79 C126 79, 134 116, 120 148 S56 178, 66 220" fill="none" stroke="#0a84ff" strokeWidth="2.5" strokeDasharray="4 4" opacity=".7" />
+    <rect x="52" y="138" width="104" height="38" rx="10" fill="#1c1c1f" stroke="#2c2c2e" strokeWidth="2" />
+    <rect x="64" y="150" width="46" height="6" rx="3" fill="#f2f2f7" /><rect x="64" y="162" width="68" height="4" rx="2" fill="#8e8e93" />
+    <rect x="26" y="212" width="128" height="44" rx="12" fill="#1c1c1f" stroke="#0a84ff" strokeWidth="2" />
+    <rect x="40" y="226" width="62" height="6" rx="3" fill="#f2f2f7" /><rect x="40" y="238" width="90" height="5" rx="2.5" fill="#2c2c2e" /><rect x="40" y="238" width="58" height="5" rx="2.5" fill="#0a84ff" />
+    <circle cx="80" cy="79" r="9" fill="#ffffff" />
+  </>,
+  "hype-launch": <>
+    <rect width="180" height="320" fill="#0b0b10" />
+    <rect x="0" y="112" width="180" height="106" fill="#ff4f1a" />
+    <g stroke="#edebe4" strokeWidth="1.5" opacity=".55" fill="none"><path d="M16 28V16h12M164 28V16h-12M16 292v12h12M164 292v12h-12" /></g>
+    <rect x="24" y="136" width="112" height="22" rx="4" fill="#0b0b10" />
+    <rect x="24" y="168" width="84" height="22" rx="4" fill="#edebe4" />
+    <circle cx="132" cy="179" r="11" fill="#2f47ff" />
+    <rect x="24" y="246" width="92" height="7" rx="3.5" fill="#edebe4" opacity=".6" />
+  </>,
+  "product-demo": <>
+    <rect width="180" height="320" fill="#f7f7f8" />
+    <rect x="26" y="54" width="128" height="10" rx="5" fill="#111114" opacity=".14" />
+    <rect x="52" y="72" width="76" height="16" rx="4" fill="#2e6bff" opacity=".18" />
+    <rect x="58" y="77" width="64" height="6" rx="3" fill="#2e6bff" />
+    <rect x="20" y="114" width="140" height="126" rx="14" fill="#ffffff" stroke="#e7e7ec" strokeWidth="2" />
+    <rect x="34" y="132" width="74" height="8" rx="4" fill="#111114" />
+    <rect x="34" y="150" width="112" height="24" rx="7" fill="#f7f7f8" stroke="#2e6bff" strokeWidth="1.5" />
+    <rect x="44" y="159" width="54" height="6" rx="3" fill="#111114" opacity=".7" />
+    <rect x="34" y="186" width="112" height="14" rx="4" fill="#f7f7f8" />
+    <circle cx="44" cy="193" r="4" fill="#2e6bff" />
+    <rect x="54" y="190" width="62" height="6" rx="3" fill="#8a8a94" />
+    <rect x="34" y="208" width="112" height="14" rx="4" fill="#f7f7f8" />
+    <circle cx="44" cy="215" r="4" fill="#2e6bff" />
+    <rect x="54" y="212" width="48" height="6" rx="3" fill="#8a8a94" />
+  </>,
+  "motion-broll": <>
+    <rect width="180" height="320" fill="#e9e7e2" />
+    <rect x="20" y="42" width="140" height="86" rx="14" fill="#1c1c1f" />
+    <circle cx="90" cy="76" r="16" fill="#4a4a52" /><path d="M62 128c4-20 52-20 56 0z" fill="#4a4a52" />
+    <rect x="20" y="144" width="140" height="122" rx="18" fill="#ffffff" stroke="#d5d2ca" strokeWidth="2" />
+    <rect x="36" y="164" width="66" height="18" rx="9" fill="#0b0b0b" />
+    <rect x="48" y="170" width="42" height="6" rx="3" fill="#ffffff" />
+    <rect x="36" y="196" width="108" height="10" rx="5" fill="#e9e7e2" />
+    <rect x="36" y="196" width="76" height="10" rx="5" fill="#ff5a1f" />
+    <rect x="36" y="218" width="108" height="8" rx="4" fill="#e9e7e2" />
+    <rect x="36" y="234" width="82" height="8" rx="4" fill="#e9e7e2" />
+    <path d="M116 184 l0 18 l5-5 l4 8 l3-1.5 l-4-8 l7-1z" fill="#0b0b0b" stroke="#ffffff" strokeWidth="1.2" />
+  </>,
 }
 
 export function TemplatePicture({ m, i = 0 }: { m: Template; i?: number }) {

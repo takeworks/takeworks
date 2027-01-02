@@ -45,11 +45,17 @@ impl Kit {
     }
 }
 
+/// Built-in motion B-roll skill slug for talking-head cutaway/panel wiring.
+const MOTION_BROLL: &str = "motion-broll";
+
 /// The look of a template, with the files that come with it.
 pub fn look_text(studio: &Studio, template: &ChosenTemplate) -> String {
     let mut text = template.look.clone();
     if studio.template(&template.slug).is_some_and(|t| t.pack == Kit::Paintings.id()) {
         text += "\nThere is a ready-made kit for this style: read paintings.md and follow it.";
+    }
+    if template.slug == MOTION_BROLL {
+        text += "\nMotion B-roll timing and placement: align every morph, click, row reveal, and bar fill to exact spoken word timestamps — read word times from narration.json on drawn pages, or run hear_words and read \"words\" (30 fps) in timeline.json when working on talking-head timeline clips. Inspect clips/<clip>-look.jpg before placing any graphic to decide per beat between a full-frame cutaway (speaker fills the frame; 3 to 10s, leaving at least 2s of face between cutaways) and a side-panel overlay (speaker sits off-center or in PiP; place a clean floating card in the empty space without covering the speaker's face).";
     }
     if studio.library.template_page(template).is_some() {
         text += &format!(
@@ -114,4 +120,87 @@ pub(crate) fn look_brief(studio: &Studio, video: &Video) -> String {
         "\nVISUAL STYLE the person chose. Follow it closely from start to end; where it differs from 'Tell it with pictures', this style wins. The technical frame, captions and the rule about invented facts still hold.\n{}\n{notes}",
         looks.join("\n")
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use takeworks_library::{ChosenTemplate, Library};
+    use takeworks_video::{Language, Video, Videos};
+
+    use super::*;
+    use crate::{draw, is_promo, requested_seconds};
+
+    fn studio_with_built_ins() -> (Library, Videos) {
+        let built_in = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../skills");
+        let empty = std::env::temp_dir().join("takeworks-prompts-test-empty");
+        let library = Library::new(built_in, empty.join("user"));
+        let videos = Videos::new(empty.join("videos"));
+        (library, videos)
+    }
+
+    fn chosen(library: &Library, slug: &str) -> ChosenTemplate {
+        let t = library.template(slug).unwrap().unwrap_or_else(|| panic!("missing built-in skill {slug}"));
+        ChosenTemplate {
+            slug: t.slug,
+            name: t.name,
+            story: t.story,
+            look: t.look,
+            captions: t.captions,
+            rules: t.rules,
+        }
+    }
+
+    #[test]
+    fn explainer_skills_load_with_launch_pack_and_promo_defaults() {
+        let (library, videos) = studio_with_built_ins();
+        let templates = library.templates().unwrap();
+        let studio = Studio {
+            library: &library,
+            templates,
+            videos: &videos,
+            language: Language::English,
+            photo_program: Path::new("./tw").to_owned(),
+        };
+        for (slug, clock) in [("product-journey", 18), ("hype-launch", 15), ("product-demo", 60)] {
+            let t = studio.template(slug).unwrap_or_else(|| panic!("missing {slug}"));
+            assert!(t.built_in && t.english.is_some(), "{slug} should be built-in with English & Vietnamese names");
+            assert_eq!(t.pack, "launch", "{slug}");
+            assert_eq!(t.story_type, "promo", "{slug}");
+            assert!(!t.story.is_empty() && !t.look.is_empty() && !t.captions.is_empty(), "{slug}");
+            let video =
+                Video { idea: "Demo my app".into(), templates: vec![chosen(&library, slug)], ..Video::default() };
+            assert_eq!(Kit::for_look(&studio, &video), Some(Kit::Launch), "{slug}");
+            assert!(is_promo(&studio, &video), "{slug}");
+            assert_eq!(requested_seconds(&studio, &video), Some(clock), "{slug}");
+        }
+    }
+
+    #[test]
+    fn motion_broll_wires_word_timing_and_cutaway_vs_panel_guidance() {
+        let (library, videos) = studio_with_built_ins();
+        let templates = library.templates().unwrap();
+        let studio = Studio {
+            library: &library,
+            templates,
+            videos: &videos,
+            language: Language::English,
+            photo_program: Path::new("./tw").to_owned(),
+        };
+        let t = studio.template("motion-broll").expect("motion-broll skill");
+        assert!(t.built_in && t.english.is_some());
+        assert!(!t.story.is_empty() && !t.look.is_empty() && !t.rules.is_empty());
+
+        let video = Video {
+            name: "Talking head".into(),
+            idea: "Add motion B-roll".into(),
+            duration: 45.0,
+            templates: vec![chosen(&library, "motion-broll")],
+            ..Video::default()
+        };
+        let prompt = draw(&studio, &video, "");
+        assert!(prompt.contains("hear_words") && prompt.contains("narration.json"));
+        assert!(prompt.contains("full-frame cutaway") && prompt.contains("side-panel overlay"));
+    }
 }
