@@ -5373,7 +5373,7 @@ dependencies = [
 
 [[package]]
 name = "takeworks"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "axum",
  "base64 0.22.1",
@@ -5414,7 +5414,7 @@ dependencies = [
 
 [[package]]
 name = "takeworks-agent"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "regex",
  "reqwest",
@@ -5430,7 +5430,7 @@ dependencies = [
 
 [[package]]
 name = "takeworks-beat"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "realfft",
  "serde",
@@ -5440,7 +5440,7 @@ dependencies = [
 
 [[package]]
 name = "takeworks-clips"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "fast_image_resize",
  "image",
@@ -5457,7 +5457,7 @@ dependencies = [
 
 [[package]]
 name = "takeworks-cut"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "serde",
  "serde_json",
@@ -5467,7 +5467,7 @@ dependencies = [
 
 [[package]]
 name = "takeworks-cutout"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "serde",
  "serde_json",
@@ -5479,7 +5479,7 @@ dependencies = [
 
 [[package]]
 name = "takeworks-faces"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "takeworks-programs",
  "thiserror 2.0.26",
@@ -5488,7 +5488,7 @@ dependencies = [
 
 [[package]]
 name = "takeworks-frames"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "base64 0.22.1",
  "futures-util",
@@ -5501,7 +5501,7 @@ dependencies = [
 
 [[package]]
 name = "takeworks-helper"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "serde_json",
  "tempfile",
@@ -5510,7 +5510,7 @@ dependencies = [
 
 [[package]]
 name = "takeworks-library"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "dunce",
  "image",
@@ -5527,7 +5527,7 @@ dependencies = [
 
 [[package]]
 name = "takeworks-media"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "image",
  "percent-encoding",
@@ -5547,7 +5547,7 @@ dependencies = [
 
 [[package]]
 name = "takeworks-narration"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "base64 0.22.1",
  "flate2",
@@ -5568,7 +5568,7 @@ dependencies = [
 
 [[package]]
 name = "takeworks-page"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "html-escape",
  "regex",
@@ -5585,7 +5585,7 @@ dependencies = [
 
 [[package]]
 name = "takeworks-pipeline"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "futures-util",
  "image",
@@ -5623,7 +5623,7 @@ dependencies = [
 
 [[package]]
 name = "takeworks-programs"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "rustix",
  "thiserror 2.0.26",
@@ -5631,7 +5631,7 @@ dependencies = [
 
 [[package]]
 name = "takeworks-prompts"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "fancy-regex 0.22.0",
  "regex",
@@ -5646,7 +5646,7 @@ dependencies = [
 
 [[package]]
 name = "takeworks-settings"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "serde",
  "serde_json",
@@ -5656,7 +5656,7 @@ dependencies = [
 
 [[package]]
 name = "takeworks-sound"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "html-escape",
  "realfft",
@@ -5672,7 +5672,7 @@ dependencies = [
 
 [[package]]
 name = "takeworks-sources"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "base64 0.22.1",
  "ego-tree",
@@ -5701,7 +5701,7 @@ dependencies = [
 
 [[package]]
 name = "takeworks-speech"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "flate2",
  "serde",
@@ -5714,7 +5714,7 @@ dependencies = [
 
 [[package]]
 name = "takeworks-text"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "rustybuzz",
  "takeworks-timeline",
@@ -5725,7 +5725,7 @@ dependencies = [
 
 [[package]]
 name = "takeworks-timeline"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "serde",
  "serde_json",
@@ -5734,7 +5734,7 @@ dependencies = [
 
 [[package]]
 name = "takeworks-video"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "fancy-regex 0.22.0",
  "regex",
@@ -5751,7 +5751,7 @@ dependencies = [
 
 [[package]]
 name = "takeworks-voice"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "fancy-regex 0.22.0",
  "fastrand",
