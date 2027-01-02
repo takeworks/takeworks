@@ -190,6 +190,10 @@ impl Timeline {
                 return Ok(());
             }
             Command::FixWords { fixes } => return self.fix_words(fixes),
+            Command::Bleep { ranges, style, ids, clear } => return self.bleep(ranges, *style, ids, *clear),
+            Command::BlurFaces { ids, mode, strength, start, end } => {
+                return self.blur_faces(ids, *mode, *strength, *start, *end);
+            }
         }
         // what was put somewhere makes way for what was there
         let mut changed: Vec<String> = match command {
@@ -221,7 +225,8 @@ impl Timeline {
             | Command::Transition { ids, .. }
             | Command::Animate { ids, .. }
             | Command::FollowClicks { ids, .. }
-            | Command::Set { ids, .. } => ids,
+            | Command::Set { ids, .. }
+            | Command::BlurFaces { ids, .. } => ids,
             Command::Add { .. }
             | Command::AddText { .. }
             | Command::AddShape { .. }
@@ -229,7 +234,8 @@ impl Timeline {
             | Command::PageSound { .. }
             | Command::Row { .. }
             | Command::CutWords { .. }
-            | Command::FixWords { .. } => &[],
+            | Command::FixWords { .. }
+            | Command::Bleep { .. } => &[],
         };
         let is_locked = self.items.iter().any(|item| item.locked && ids.contains(&item.id));
         if is_locked { Err(Refused::Locked) } else { Ok(()) }

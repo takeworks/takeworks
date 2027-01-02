@@ -57,7 +57,7 @@ mod tests {
         write_stereo(&file, &sound).unwrap();
         let length = 20 * 48_000;
         let whole = Part { file, from: 0, start: 0, length, volume: 1.0, ..Part::default() };
-        Arrangement { parts: vec![whole], length }.write(&target, &Stop::default()).unwrap();
+        Arrangement { parts: vec![whole], length, ..Arrangement::default() }.write(&target, &Stop::default()).unwrap();
         let mixed = Wav::read(&target).unwrap();
         assert_eq!(mixed.samples.len(), 40 * 48_000);
         (sound.iter().map(|sample| sample[0]).collect(), mixed.mono())

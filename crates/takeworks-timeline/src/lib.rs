@@ -12,6 +12,7 @@ mod history;
 mod keys;
 mod limits;
 mod picture;
+mod redact;
 mod rows;
 mod scenes;
 mod shape;
@@ -33,6 +34,7 @@ pub use history::History;
 pub use keys::{Ease, Key, Keys, Motion, Pose, Property, Values};
 pub use limits::{LONGEST_FILE, SHORTEST};
 pub use picture::{Behind, Crop, Filter, PictureLook, Tone, ToneLook};
+pub use redact::{Bleep, BleepStyle, DEFAULT_BLUR_STRENGTH, FaceBlur, FaceBlurMode, match_bleep_words};
 pub use rows::RowLook;
 pub use scenes::{Page, PageScene};
 pub use shape::{Dash, Figure, Shape, ShapeLook};
@@ -307,6 +309,12 @@ pub struct Item {
     /// When its words are said, on the caption track.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub caption: Option<Caption>,
+    /// Stretches of this item's audio replaced with a bleep tone or clean mute, in original source file pictures.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bleeps: Vec<Bleep>,
+    /// Face blur redaction applied to this clip or photo.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub face_blur: Option<FaceBlur>,
     /// Fields of a newer version.
     #[serde(flatten)]
     pub other: Map<String, Value>,
@@ -351,6 +359,8 @@ impl Default for Item {
             text: None,
             shape: None,
             caption: None,
+            bleeps: Vec::new(),
+            face_blur: None,
             other: Map::new(),
         }
     }

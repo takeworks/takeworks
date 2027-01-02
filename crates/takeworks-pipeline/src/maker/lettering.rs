@@ -2,6 +2,7 @@
 
 use std::{
     borrow::Cow,
+    collections::HashMap,
     fs,
     hash::{DefaultHasher, Hash, Hasher},
     path::Path,
@@ -9,7 +10,7 @@ use std::{
 };
 
 use serde_json::{Value, json};
-use takeworks_media::{Layer, LayerPicture, Size};
+use takeworks_media::{BlurBox, Layer, LayerPicture, Size};
 use takeworks_text::{Drawn, Fonts, LINE, draw_shape};
 use takeworks_timeline::{
     CaptionLook, Color, Copy, Figure, Filter, Fit, Font, Kind, Placed, Shape, Style, Text, Timeline, Writing,
@@ -71,6 +72,17 @@ impl Maker {
 
     /// Everything that lies over the main track, the one on top last. `at`: only what is there at this picture.
     pub(super) fn layers_on(&self, timeline: &Timeline, frame: Frame, at: Option<u32>) -> Result<Vec<Layer>> {
+        self.layers_with_blurs(timeline, frame, at, &HashMap::new())
+    }
+
+    /// The layers over the picture, with the face blur boxes found for the clip or photo layers that ask for them.
+    pub(super) fn layers_with_blurs(
+        &self,
+        timeline: &Timeline,
+        frame: Frame,
+        at: Option<u32>,
+        blurs: &HashMap<String, Vec<BlurBox>>,
+    ) -> Result<Vec<Layer>> {
         let folder = self.production.folder().join(PICTURES);
         let is_there = |start: u32, end: u32| at.is_none_or(|at| start <= at && at < end);
         let mut layers = Vec::new();
@@ -88,7 +100,7 @@ impl Maker {
                 let pixels = draw_shape(shape, part.item.round, (frame.width, frame.height))?;
                 layers.push(still_layer(&Drawn { pixels, missing: String::new() }, &part, frame, &folder)?);
             } else if matches!(part.media.kind, Kind::Image | Kind::Video) && part.media.copy == Copy::Ready {
-                layers.push(self.picture_layer(&part));
+                layers.push(self.picture_layer(&part, blurs.get(&part.item.id).cloned().unwrap_or_default()));
             }
         }
         let captions = timeline.writings();
@@ -99,7 +111,7 @@ impl Maker {
         Ok(layers)
     }
 
-    fn picture_layer(&self, part: &Placed) -> Layer {
+    fn picture_layer(&self, part: &Placed, blurs: Vec<BlurBox>) -> Layer {
         let (is_clear, is_film) = (part.media.clear, part.media.kind == Kind::Video);
         let kind = if is_film {
             "mp4"
@@ -124,6 +136,7 @@ impl Maker {
                 is_clear,
                 dress: dress(part),
             }),
+            blurs,
         }
     }
 
@@ -179,6 +192,7 @@ fn still_layer(drawn: &Drawn, part: &Placed, frame: Frame, folder: &Path) -> Res
         size: Size { width, height },
         poses: poses(part.poses()),
         picture: None,
+        blurs: Vec::new(),
     })
 }
 
@@ -274,6 +288,7 @@ mod tests {
             fills: true,
             dress: Dress::default(),
             poses: Vec::new(),
+            blurs: Vec::new(),
         }];
         let size = Size { width: frame.width, height: frame.height };
         let film = Film { shots: &shots, layers: &layers, size, work: &at("work") };

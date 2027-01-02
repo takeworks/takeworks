@@ -60,6 +60,7 @@ impl Desk {
             fills,
             dress,
             poses,
+            blurs: Vec::new(),
         }];
         let (target, raw) = (self.path("film.mp4"), self.path("film.raw"));
         let film = Film { shots: &shots, layers, size: FRAME, work: &self.path("work") };
@@ -208,6 +209,7 @@ fn a_photo_lies_over_the_film_with_its_clear_parts() {
             is_clear,
             dress: Dress { size: if is_clear { size } else { Size { width: 400, height: 200 } }, ..dress },
         }),
+        blurs: Vec::new(),
     };
     let seen = |layers: &[Layer], places: &[(f64, f64)]| {
         let under = Dress { crop: [0.5, 0.0, 0.0, 0.5], ..Dress::default() };
@@ -282,6 +284,7 @@ fn a_picture_that_never_rests_can_be_drawn() {
         fills: false,
         dress,
         poses,
+        blurs: Vec::new(),
     }];
     let film = Film { shots: &shots, layers: &[], size: FRAME, work: &desk.path("work") };
     let words = arguments!["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", "20", desk.path("long.wav")];

@@ -1,6 +1,7 @@
 //! Stretches of prepared clips and photos as one film, picture by picture.
 
 use std::{
+    collections::HashSet,
     fmt::Write,
     fs,
     path::{Path, PathBuf},
@@ -16,7 +17,9 @@ use takeworks_programs::{Error as ProgramError, Run, Stop, arguments};
 
 use crate::{
     Dress, Error, Result, Size,
+    cache::{self, CacheLimits, RenderStats},
     moves::{self, Pose},
+    redact::{BlurBox, face_blur_filter},
     remove_folder,
     whole::{COLOURS, TAGS, count_pictures},
 };
@@ -51,6 +54,8 @@ pub struct Shot {
     pub poses: Vec<Pose>,
     /// What comes in over it.
     pub change: Option<Box<Change>>,
+    /// Face blur boxes active on this shot, in shot-local frames and source-file pixels.
+    pub blurs: Vec<BlurBox>,
 }
 
 /// Another shot that comes in while the first one goes.
@@ -81,6 +86,8 @@ pub struct Layer {
     pub poses: Vec<Pose>,
     /// For a photo or a clip of the user. Then its place is only in `poses`, and `size` does not count.
     pub picture: Option<LayerPicture>,
+    /// Face blur boxes active on this layer picture, in layer-local frames and source-file pixels.
+    pub blurs: Vec<BlurBox>,
 }
 
 /// How a photo or a clip lies over a film.
@@ -137,11 +144,20 @@ impl Shot {
         let held = held.unwrap_or_default();
         let placed = if is_laid { dress.lay(size, poses, frame, name) } else { moves::film_of(poses, size, frame) };
         let early = if wait > 0 { format!("start={wait}:start_mode=clone:") } else { String::new() };
-        format!(
-            "{}scale={width}:{height}:force_original_aspect_ratio={shape},format=yuv420p,setsar=1,{}{held},tpad={early}stop=-1:stop_mode=clone{placed},{TAGS}",
-            dress.cut(),
-            timed(first, self.speed)
-        )
+        if self.blurs.is_empty() {
+            format!(
+                "{}scale={width}:{height}:force_original_aspect_ratio={shape},format=yuv420p,setsar=1,{}{held},tpad={early}stop=-1:stop_mode=clone{placed},{TAGS}",
+                dress.cut(),
+                timed(first, self.speed)
+            )
+        } else {
+            let blur = face_blur_filter(&self.blurs, &format!("{name}fb"));
+            format!(
+                "{}{held},tpad={early}stop=-1:stop_mode=clone,format=yuv420p,{blur},{}scale={width}:{height}:force_original_aspect_ratio={shape},format=yuv420p,setsar=1{placed},{TAGS}",
+                timed(first, self.speed),
+                dress.cut()
+            )
+        }
     }
 
     /// The picture of the file it starts with, and how long that one stands still before it goes on.
@@ -153,6 +169,13 @@ impl Shot {
 
     fn input(&self) -> Vec<std::ffi::OsString> {
         input(&self.file, in_file(self.first().0, self.speed))
+    }
+
+    fn collect_inputs<'a>(&'a self, out: &mut Vec<&'a Path>) {
+        out.push(self.file.as_path());
+        if let Some(change) = &self.change {
+            change.next.collect_inputs(out);
+        }
     }
 
     /// The inputs and the filter for all that is seen of it, with these layers.
@@ -192,7 +215,8 @@ impl Shot {
             let next = change.next.piece(start, length);
             Box::new(Change { next, ways: change.ways.each_ref().map(|poses| ways(poses)) })
         });
-        Self { from: if is_photo { 0 } else { from }, length, poses: ways(&self.poses), change, ..self.clone() }
+        let blurs: Vec<BlurBox> = self.blurs.iter().filter_map(|b| b.slice(start, length)).collect();
+        Self { from: if is_photo { 0 } else { from }, length, poses: ways(&self.poses), change, blurs, ..self.clone() }
     }
 
     /// Writes its first picture as a small JPEG, with these layers over it as they are at this picture of the film.
@@ -242,6 +266,13 @@ impl Layer {
         if let Some(first) = layer.picture.as_mut().and_then(|picture| picture.first.as_mut()) {
             *first += from - self.from;
         }
+        if !self.blurs.is_empty() {
+            layer.blurs = self
+                .blurs
+                .iter()
+                .filter_map(|b| b.slice(i64::from(from - self.from), layer.until - layer.from))
+                .collect();
+        }
         layer
     }
 }
@@ -261,8 +292,48 @@ fn slice(poses: &[Pose], from: u32, length: u32) -> Vec<Pose> {
 impl Film<'_> {
     /// Draws it and joins it with a sound. `hear` gets how much is done, from 0 to 1.
     pub fn draw(&self, sound: &Path, target: &Path, stop: &Stop, hear: &(dyn Fn(f64) + Sync)) -> Result<()> {
+        self.draw_inner(sound, target, None, CacheLimits::default(), stop, hear).map(drop)
+    }
+
+    /// Draws it using a content-addressed part cache in `cache`, reusing unchanged parts across renders.
+    pub fn draw_cached(
+        &self,
+        sound: &Path,
+        target: &Path,
+        cache: &Path,
+        stop: &Stop,
+        hear: &(dyn Fn(f64) + Sync),
+    ) -> Result<RenderStats> {
+        self.draw_inner(sound, target, Some(cache), CacheLimits::default(), stop, hear)
+    }
+
+    /// Same as [`Self::draw_cached`], with explicit pruning limits for the part cache.
+    pub fn draw_cached_with_limits(
+        &self,
+        sound: &Path,
+        target: &Path,
+        cache: &Path,
+        limits: CacheLimits,
+        stop: &Stop,
+        hear: &(dyn Fn(f64) + Sync),
+    ) -> Result<RenderStats> {
+        self.draw_inner(sound, target, Some(cache), limits, stop, hear)
+    }
+
+    fn draw_inner(
+        &self,
+        sound: &Path,
+        target: &Path,
+        cache_dir: Option<&Path>,
+        limits: CacheLimits,
+        stop: &Stop,
+        hear: &(dyn Fn(f64) + Sync),
+    ) -> Result<RenderStats> {
         remove_folder(self.work)?;
         fs::create_dir_all(self.work)?;
+        if let Some(dir) = cache_dir {
+            fs::create_dir_all(dir)?;
+        }
         let parts = parts(self.shots);
         let total: u32 = parts.iter().map(|part| part.length).sum();
         let starts: Vec<u32> = parts
@@ -272,16 +343,25 @@ impl Film<'_> {
                 Some(*at - part.length)
             })
             .collect();
-        let (next, done, failed) = (AtomicUsize::new(0), AtomicU32::new(0), Mutex::new(None));
+        let (next, done, cached_count, failed) =
+            (AtomicUsize::new(0), AtomicU32::new(0), AtomicUsize::new(0), Mutex::new(None));
+        let used_keys: Mutex<HashSet<String>> = Mutex::new(HashSet::new());
         thread::scope(|threads| {
             for _ in 0..AT_ONCE.min(parts.len()) {
                 threads.spawn(|| {
                     while let Some((i, part)) = next_of(&parts, &next) {
-                        let drawn = self.draw_part(part, i, starts[i], stop);
-                        if let Err(e) = drawn {
-                            next.store(parts.len(), Ordering::Relaxed);
-                            failed.lock().unwrap_or_else(PoisonError::into_inner).get_or_insert(e);
-                            return;
+                        let drawn = self.draw_part(part, i, starts[i], cache_dir, &used_keys, stop);
+                        match drawn {
+                            Ok(hit) => {
+                                if hit {
+                                    cached_count.fetch_add(1, Ordering::Relaxed);
+                                }
+                            }
+                            Err(e) => {
+                                next.store(parts.len(), Ordering::Relaxed);
+                                failed.lock().unwrap_or_else(PoisonError::into_inner).get_or_insert(e);
+                                return;
+                            }
                         }
                         let ready = done.fetch_add(part.length, Ordering::Relaxed) + part.length;
                         hear(f64::from(ready) / f64::from(total.max(1)));
@@ -309,26 +389,88 @@ impl Film<'_> {
             return Err(Error::WrongLength { scene: 1, found: found.into(), expected: total.into() });
         }
         fs::rename(film, target)?;
-        Ok(remove_folder(self.work)?)
+        remove_folder(self.work)?;
+        if let Some(dir) = cache_dir {
+            let keep = used_keys.into_inner().unwrap_or_else(PoisonError::into_inner);
+            cache::prune(dir, &keep, limits);
+        }
+        let cached_parts = cached_count.load(Ordering::Relaxed);
+        Ok(RenderStats { total_parts: parts.len(), cached_parts, rendered_parts: parts.len() - cached_parts })
     }
 
-    /// `start`: its first picture in the film.
-    fn draw_part(&self, part: &Shot, number: usize, start: u32, stop: &Stop) -> Result<()> {
+    /// `start`: its first picture in the film. Returns `true` when served from cache.
+    fn draw_part(
+        &self,
+        part: &Shot,
+        number: usize,
+        start: u32,
+        cache_dir: Option<&Path>,
+        used_keys: &Mutex<HashSet<String>>,
+        stop: &Stop,
+    ) -> Result<bool> {
         let target = self.work.join(format!("{number}.mp4"));
         let end = start + part.length;
-        let layers = self.layers.iter().filter(|layer| layer.from < end && layer.until > start);
-        let layers = layers.map(|layer| layer.part(start, end));
-        let mut words = part.seen(&layers.collect::<Vec<_>>(), self.size, TAGS);
+        let layers: Vec<Layer> = self
+            .layers
+            .iter()
+            .filter(|layer| layer.from < end && layer.until > start)
+            .map(|layer| layer.part(start, end))
+            .collect();
+        let mut words = part.seen(&layers, self.size, TAGS);
         words.extend(arguments!["-an", "-frames:v", part.length.to_string()]);
         // the same as for a page that is recorded
         words.extend(arguments!["-c:v", "libx264", "-preset", "fast", "-threads", "2", "-crf", "20"]);
         words.extend(COLOURS.map(Into::into));
-        words.extend(arguments!["-video_track_timescale", "15360", &target]);
-        let words = with_long_graph(words, &self.work.join(format!("{number}.txt")))?;
-        match Run::ffmpeg(words).patience(Duration::from_secs(1500)).wait(stop) {
-            Err(ProgramError::Stopped) => Err(ProgramError::Stopped.into()),
-            done => Ok(done.map(drop)?),
+        words.extend(arguments!["-video_track_timescale", "15360"]);
+
+        let Some(cache_dir) = cache_dir else {
+            words.push(target.into());
+            let words = with_long_graph(words, &self.work.join(format!("{number}.txt")))?;
+            run_part_ffmpeg(words, stop)?;
+            return Ok(false);
+        };
+
+        let mut inputs: Vec<&Path> = Vec::new();
+        part.collect_inputs(&mut inputs);
+        inputs.extend(layers.iter().map(|layer| layer.file.as_path()));
+        let key = cache::part_cache_key(self.size, part.length, &words, &inputs)?;
+        used_keys.lock().unwrap_or_else(PoisonError::into_inner).insert(key.clone());
+
+        let cached = cache_dir.join(format!("{key}.mp4"));
+        if cached.is_file() && fs::metadata(&cached).is_ok_and(|meta| meta.len() > 0) {
+            cache::touch(&cached);
+            cache::link_or_copy(&cached, &target)?;
+            return Ok(true);
         }
+
+        let tmp = cache::atomic_temp_path(cache_dir, &key);
+        words.push(tmp.clone().into());
+        let words = with_long_graph(words, &self.work.join(format!("{number}.txt")))?;
+        if let Err(e) = run_part_ffmpeg(words, stop) {
+            let _ = fs::remove_file(&tmp);
+            return Err(e);
+        }
+        let found = match count_pictures(&tmp, stop) {
+            Ok(found) => found,
+            Err(e) => {
+                let _ = fs::remove_file(&tmp);
+                return Err(e);
+            }
+        };
+        if found != part.length {
+            let _ = fs::remove_file(&tmp);
+            return Err(Error::WrongLength { scene: number + 1, found: found.into(), expected: part.length.into() });
+        }
+        fs::rename(&tmp, &cached)?;
+        cache::link_or_copy(&cached, &target)?;
+        Ok(false)
+    }
+}
+
+fn run_part_ffmpeg(words: Vec<std::ffi::OsString>, stop: &Stop) -> Result<()> {
+    match Run::ffmpeg(words).patience(Duration::from_secs(1500)).wait(stop) {
+        Err(ProgramError::Stopped) => Err(ProgramError::Stopped.into()),
+        done => Ok(done.map(drop)?),
     }
 }
 
@@ -368,6 +510,7 @@ fn over(mut graph: String, inputs: usize, layers: &[Layer], frame: Size, last: &
                 frame,
                 (&format!("{file}:v"), &format!("layer{i}")),
                 *from,
+                &layer.blurs,
             );
             let _ = write!(
                 graph,

@@ -69,7 +69,7 @@ fn tools() -> Vec<Tool> {
         ),
         tool(
             "edit_timeline",
-            r#"Apply one undoable batch using the revision from get_timeline as base. Examples: {"do":"key","id":"i3","at":90,"scale":1.2}, {"do":"add_text","words":"Hello","start":90,"length":60}, {"do":"set","ids":["i3"],"opacity":0.8}, {"do":"use","footage":"...","track":"layer","start":30}. Times in frames. Read again after changes."#,
+            r#"Apply one undoable batch using the revision from get_timeline as base. Examples: {"do":"key","id":"i3","at":90,"scale":1.2}, {"do":"add_text","words":"Hello","start":90,"length":60}, {"do":"set","ids":["i3"],"opacity":0.8}, {"do":"use","footage":"...","track":"layer","start":30}, {"do":"bleep","words":["secret"],"style":"tone"}, {"do":"blur_faces","ids":["i3"],"mode":"all"}. Times in frames. Read again after changes."#,
             json!({"video":v(),"base":{"type":"integer","minimum":0},"operations":{"type":"array","minItems":1,"maxItems":200,"items":{"type":"object","properties":{"do":{"type":"string"}},"required":["do"]}}}),
             &["video", "base", "operations"],
             false,
@@ -199,6 +199,20 @@ fn tools() -> Vec<Tool> {
             false,
         ),
         tool(
+            "verify_video",
+            "Run automated MP4 quality checks (streams, A/V drift, LUFS loudness, true-peak clipping, black/frozen frame ratios) on an exported video. Returns structured JSON and optionally the before/after comparison strip JPEG from a re-export.",
+            json!({
+                "video": v(),
+                "target_lufs": {"type": "number", "description": "Target integrated loudness in LUFS (default -14.0)."},
+                "lufs_tolerance": {"type": "number", "minimum": 0.1, "description": "Allowed +/- LUFS deviation (default 3.0)."},
+                "max_true_peak_dbtp": {"type": "number", "description": "Clipping threshold in dBTP (default -1.0)."},
+                "require_audio": {"type": "boolean", "description": "Fail instead of warn when no audio stream is present (default false)."},
+                "include_strip": {"type": "boolean", "description": "Also return the before/after comparison strip JPEG if available (default false)."}
+            }),
+            &["video"],
+            true,
+        ),
+        tool(
             "stop_video",
             "Stop the work running on a video. What is finished stays.",
             json!({"video": v()}),
@@ -301,10 +315,20 @@ impl Server {
 
     async fn run(&self, name: &str, d: Value, caller: &str) -> Result<Value, String> {
         match name {
-            "get_timeline" | "get_frame" | "edit_timeline" => {
+            "get_timeline" | "get_frame" | "edit_timeline" | "verify_video" => {
                 let (route, body) = match name {
                     "get_frame" => ("studio_frame", json!({"frame":d["frame"]})),
                     "edit_timeline" => ("studio_edit", json!({"base":d["base"],"commands":d["operations"]})),
+                    "verify_video" => (
+                        "studio_verify",
+                        json!({
+                            "target_lufs": d["target_lufs"],
+                            "lufs_tolerance": d["lufs_tolerance"],
+                            "max_true_peak_dbtp": d["max_true_peak_dbtp"],
+                            "require_audio": d["require_audio"],
+                            "include_strip": d["include_strip"],
+                        }),
+                    ),
                     _ => ("studio_timeline", json!({})),
                 };
                 self.api(&format!("{}/{route}", video_id(&d)?), Some(body)).await
@@ -438,6 +462,17 @@ impl ServerHandler for Server {
             Ok(Value::String(data)) if r.name == "get_frame" => {
                 CallToolResult::success(vec![ContentBlock::image(data, "image/jpeg")])
             }
+            Ok(mut v) if r.name == "verify_video" => {
+                let strip = v
+                    .as_object_mut()
+                    .and_then(|obj| obj.remove("strip_jpeg_base64"))
+                    .and_then(|val| val.as_str().map(str::to_owned));
+                let mut blocks = vec![ContentBlock::text(serde_json::to_string_pretty(&v).unwrap())];
+                if let Some(data) = strip {
+                    blocks.push(ContentBlock::image(data, "image/jpeg"));
+                }
+                CallToolResult::success(blocks)
+            }
             Ok(v) => CallToolResult::success(vec![ContentBlock::text(serde_json::to_string_pretty(&v).unwrap())]),
             Err(e) => CallToolResult::error(vec![ContentBlock::text(e)]),
         }
@@ -452,7 +487,7 @@ mod tests {
     #[test]
     fn tools_are_valid() {
         let l = tools();
-        assert_eq!(l.len(), 26);
+        assert_eq!(l.len(), 27);
         assert!(JOBS.iter().skip(1).all(|(_, t)| l.iter().any(|x| x.name == *t)));
         assert!(
             video_id(&json!({"video": "v-a-2"})).is_ok()
@@ -491,6 +526,13 @@ mod tests {
                 }),
             )
             .route(
+                "/api/demo/studio_verify",
+                post(|Json(body): Json<Value>| async move {
+                    assert_eq!(body["include_strip"], json!(true));
+                    Json(json!({"ok": true, "status": "pass", "warnings": [], "strip_jpeg_base64": "/9j/2Q=="}))
+                }),
+            )
+            .route(
                 "/api/demo/narration",
                 post(|Json(body): Json<Value>| async move {
                     assert_eq!(body, json!({"id":"free"}));
@@ -524,6 +566,12 @@ mod tests {
         let voice = client.call_tool(call("set_voice", json!({"video":"demo","id":"free"}))).await.unwrap();
         let report: Value = serde_json::from_str(&voice.content[0].as_text().unwrap().text).unwrap();
         assert_eq!(report["silent"], false);
+        let verified =
+            client.call_tool(call("verify_video", json!({"video":"demo","include_strip":true}))).await.unwrap();
+        let vjson: Value = serde_json::from_str(&verified.content[0].as_text().unwrap().text).unwrap();
+        assert_eq!(vjson["ok"], true);
+        assert!(vjson.get("strip_jpeg_base64").is_none(), "base64 blob is returned as an image content block");
+        assert_eq!(verified.content[1].as_image().unwrap().mime_type, "image/jpeg");
         task.abort();
     }
 }

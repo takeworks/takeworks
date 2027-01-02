@@ -25,6 +25,10 @@ const CAPTIONS: &str = r##"- {"do": "make_captions", "look": "clean"} listens to
 const WORDS_CUT: &str = r##"- {"do": "hear_words"} listens to the talking clips on this computer without putting captions on screen, and lists every word with its pictures, long silences (> 0.7 s) and standalone filler words under "words" in timeline.json.
 - {"do": "cut_words", "ranges": [{"start": 60, "end": 120}]} cuts stretches out of the video on whole pictures at 30 fps; everything after moves up, layers and effects follow, and music stays. Add "silences": true to shorten long silences (leaving 0.15 s on both sides) or "fillers": true to remove standalone filler words (um, uh, ừm, à, ờ). Drawn scenes cannot be cut by words."##;
 
+/// How what is said and shown is hidden before publishing.
+const REDACT: &str = r##"- {"do": "bleep", "words": ["secret name"], "style": "tone"} hides spoken words or phrases (matched case-insensitively against what is heard) behind a gentle 1 kHz tone, or with "style": "mute" behind clean silence; the timing and sync stay exact. Use "ranges": [{"start": 60, "end": 90}] for explicit pictures at 30 fps instead, or "clear": true to remove earlier bleeps. It covers the whole sound of the video there, whatever is heard under it.
+- {"do": "blur_faces", "ids": ["i3"], "mode": "all"} blurs every face in a clip or photo; "mode": "others" keeps the largest speaker sharp and blurs the bystanders; "mode": "off" clears it. Add "start" and "end" (pictures of the video) to blur only a stretch, and "strength" from 0.1 to 1.0 (the usual 0.6). Drawn scenes cannot be blurred. Face blur is slow, so set it only where it is needed."##;
+
 /// How things move.
 const MOVES: &str = r##"- {"do": "animate", "ids": ["i3"], "motion": "zoom_in"} makes clips, photos, scenes or texts move. Motions: zoom_in and zoom_out (slow, as long as the item), pan_left and pan_right (slow), pop_in, fade_in, fade_out (half a second). They can be put together. Without "motion" all movement goes away. Prefer these, and use them sparingly.
 - {"do": "key", "id": "i3", "at": 120, "scale": 1.4, "x": 0.4, "ease": "smooth"} says what an item is at one picture of the video; between two keys the value goes from one to the other, before the first and after the last it stays. So a movement needs at least two. Values: "x", "y" (the middle of it, 0.5 is the middle of the frame), "scale" (1 is its own size), "rotation" (degrees), "opacity" (0 to 1), "volume" (0 to 2; for sounds only this one). "ease" is how it goes on from there: linear, smooth, in (starts slowly), out (ends slowly), hold (jumps at the next key).
@@ -66,6 +70,8 @@ The person can cut this video by hand: trim, split, reorder and remove whole sce
 {WORDS}
 - What is said in their own clips can be captioned there. The captions of your scenes stay in the page:
 {CAPTIONS}
+- What is said or shown in their own clips can be hidden before publishing:
+{REDACT}
 - Clips, photos and objects can lie over the scenes for a while:
 {LAYERS}
 - "sound_of_the_scenes" says how loud the voice and the effects of all scenes are. {{"do": "page_sound", "part": "voice", "volume": 0.8}} (0 to 2, 1 is as it was mixed) or {{"do": "page_sound", "part": "effects", "silent": true}} changes one of them. The music is an item on track "music", so "set" changes it. When only "whole" is listed, the parts were not kept: say so when they want one of them changed, and never promise it.
@@ -108,6 +114,7 @@ CHANGING
 {WORDS}
 {CAPTIONS}
 {WORDS_CUT}
+{REDACT}
 {LAYERS}
 {MOVES}
 {PICTURES}
@@ -135,5 +142,9 @@ mod tests {
         let told = rules(&video, "./tw");
         assert!(cut_scenes("./tw").contains("./tw run edit_timeline '{\"base\": <revision>"));
         assert!(told.contains("\"Harbour\" (1080x1920)") && told.contains("./tw run edit_timeline '{\"base\":"));
+        assert!(told.contains("\"do\": \"bleep\"") && told.contains("\"do\": \"blur_faces\""));
+        assert!(
+            cut_scenes("./tw").contains("\"do\": \"bleep\"") && cut_scenes("./tw").contains("\"do\": \"blur_faces\"")
+        );
     }
 }

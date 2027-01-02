@@ -12,6 +12,7 @@
 //!
 //! Everything here blocks and runs `ffmpeg`. A [`Stop`] calls it off.
 
+mod cache;
 mod clip;
 mod colors;
 mod digits;
@@ -22,13 +23,17 @@ mod join;
 mod moves;
 mod package;
 mod photo;
+mod redact;
 mod reframe;
 mod shown;
+mod strip;
 mod study;
+mod verify;
 mod whole;
 
 use std::{ffi::OsString, io, path::Path};
 
+pub use cache::{CacheLimits, DEFAULT_MAX_CACHE_AGE, DEFAULT_MAX_CACHE_BYTES, RenderStats};
 pub use clip::{contact_sheet, draw_frames, file_sheet, remove_frames, use_footage};
 pub use colors::main_colors;
 pub use dress::{Backdrop, Dress};
@@ -38,10 +43,19 @@ pub use join::Join;
 pub use moves::Pose;
 pub use package::{Package, PackageLanguage, PackageScene, Packaged};
 pub use photo::{MAX_PHOTO_BYTES, Photo, add_photo};
+pub use redact::{
+    BleepKind, BleepSpan, BlurBox, BlurMode, bleep_audio, bleep_filter, detect_face_blurs, face_blur_filter,
+    select_face_boxes,
+};
 pub use reframe::{Reframe, Segment, Size, reframe};
 pub use shown::mark_copies;
+pub use strip::{ComparisonMoment, ComparisonStrip, DEFAULT_STRIP_MOMENTS, comparison_strip};
 pub use study::{Study, scene_sheet, study};
 pub use takeworks_programs::Stop;
+pub use verify::{
+    AudioLoudness, LoudnessStatus, StreamInfo, TimeSpan, VerifyCheck, VerifyOptions, VerifyReport, VerifyStatus,
+    VisualHealth, verify_video,
+};
 pub use whole::{Copied, Whole, copy_light, expected_bytes, free_clip_name, light_file};
 
 type Result<T, E = Error> = std::result::Result<T, E>;

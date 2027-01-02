@@ -462,6 +462,16 @@ async fn command(c: &Gateway, id: &str, name: &str, request: Request) -> Reply {
             let at = input["frame"].as_u64().and_then(|n| u32::try_from(n).ok()).ok_or_else(bad_request)?;
             return Ok(json!(STANDARD.encode(maker.studio_frame(at).await?)));
         }
+        "studio_verify" => {
+            use base64::{Engine as _, engine::general_purpose::STANDARD};
+            let mut report = maker.studio_verify(&input).await?;
+            if input["include_strip"] == true
+                && let Some(bytes) = maker.studio_verify_strip().await?
+            {
+                report["strip_jpeg_base64"] = json!(STANDARD.encode(bytes));
+            }
+            return Ok(report);
+        }
         "light" => return Ok(maker.light_copies()),
         "open_video" => system::open_file(&maker.file_to_open()?),
         "reveal_video" => system::reveal(&maker.file_to_open()?),

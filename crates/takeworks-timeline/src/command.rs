@@ -3,8 +3,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    ClearVoice, CutSpan, Ease, Figure, Fit, Motion, PageSound, PictureLook, Property, RowLook, ShapeLook, Speed,
-    Strength, TextLook, Track, Values, Way, WordFix,
+    BleepStyle, ClearVoice, CutSpan, Ease, FaceBlurMode, Figure, Fit, Motion, PageSound, PictureLook, Property,
+    RowLook, ShapeLook, Speed, Strength, TextLook, Track, Values, Way, WordFix,
 };
 
 /// One change. Places and lengths are in pictures.
@@ -266,6 +266,38 @@ pub enum Command {
     FixWords {
         /// The words to correct.
         fixes: Vec<WordFix>,
+    },
+    /// Replaces stretches of audio on the timeline with a gentle 1 kHz tone or clean mute without shifting timing.
+    Bleep {
+        /// Stretches to bleep, in whole pictures on the timeline.
+        #[serde(default)]
+        ranges: Vec<CutSpan>,
+        /// Tone (1 kHz) or clean mute.
+        #[serde(default)]
+        style: BleepStyle,
+        /// Optional item IDs to restrict to (or clear). Empty means all audible items overlapping `ranges`.
+        #[serde(default)]
+        ids: Vec<String>,
+        /// When true, removes existing bleeps on targeted items before applying `ranges`.
+        #[serde(default)]
+        clear: bool,
+    },
+    /// Blurs faces on video clips or photos (`all` faces, `others` to keep primary speaker sharp, or `off` to clear).
+    BlurFaces {
+        /// The clip or photo items (on main or layer track).
+        ids: Vec<String>,
+        /// Which faces to blur (`all`, `others`, or `off`/omitted to clear).
+        #[serde(default)]
+        mode: Option<FaceBlurMode>,
+        /// Blur strength from 0.1 to 1.0 (default 0.6).
+        #[serde(default)]
+        strength: Option<f64>,
+        /// Optional first picture in the video to start blurring.
+        #[serde(default)]
+        start: Option<u32>,
+        /// Optional picture in the video after the last blurred picture.
+        #[serde(default)]
+        end: Option<u32>,
     },
 }
 

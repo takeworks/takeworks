@@ -229,7 +229,7 @@ mod tests {
         let voice = Loudness::read(&loudness);
         let steps = (0..length).step_by(STEP).map(|at| voice.at(at));
         let music = Part { envelope: Some(stepping_back(steps).into()), ..whole(&music) };
-        let mixed = Arrangement { parts: vec![whole(&sound), music], length };
+        let mixed = Arrangement { parts: vec![whole(&sound), music], length, ..Arrangement::default() };
         mixed.write(&at("again.wav"), &stop).unwrap();
 
         // the same in each tenth of a second, whether somebody speaks or not
