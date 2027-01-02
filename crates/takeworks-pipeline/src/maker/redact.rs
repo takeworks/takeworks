@@ -59,7 +59,7 @@ pub(super) fn face_blurs(timeline: &Timeline, folder: &Path, stop: &Stop) -> Has
         {
             continue;
         }
-        let file = picture_file(folder, &part.media);
+        let file = picture_file(folder, part.media);
         if !file.is_file() {
             continue;
         }
@@ -83,7 +83,7 @@ pub(super) fn face_blurs(timeline: &Timeline, folder: &Path, stop: &Stop) -> Has
                 continue;
             }
         };
-        let local = local_blurs(&part.item, boxes);
+        let local = local_blurs(part.item, boxes);
         if !local.is_empty() {
             found.insert(part.item.id.clone(), local);
         }

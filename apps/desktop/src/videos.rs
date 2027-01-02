@@ -598,7 +598,7 @@ async fn add_footage_path(c: &Gateway, request: Request) -> Reply {
             return Err(refuse(format!("The file must be between 1 byte and {} MB", brand_role.most_bytes() >> 20)));
         }
         let source = path.clone();
-        let saved = with_library(c, move |l| Ok(as_json(l.add_brand_file(&project, &source, brand_role)?)?)).await?;
+        let saved = with_library(c, move |l| as_json(l.add_brand_file(&project, &source, brand_role)?)).await?;
         c.tell(json!({"brand": 1}));
         return Ok(saved);
     }
@@ -655,7 +655,7 @@ async fn add_footage_path(c: &Gateway, request: Request) -> Reply {
         }
     }
     let source = path.clone();
-    let added = with_library(c, move |l| Ok(as_json(l.add_footage(&source, &name, &scope, "")?)?)).await?;
+    let added = with_library(c, move |l| as_json(l.add_footage(&source, &name, &scope, "")?)).await?;
     c.tell(json!({"footage": 1}));
     Ok(added)
 }
@@ -739,7 +739,7 @@ async fn change_brand(c: &Gateway, request: Request) -> Reply {
         }
         _ => None,
     };
-    let brand = with_library(c, move |l| Ok(as_json(l.set_brand_style(&project, colors, rules)?)?)).await?;
+    let brand = with_library(c, move |l| as_json(l.set_brand_style(&project, colors, rules)?)).await?;
     c.tell(json!({"brand": 1}));
     Ok(brand)
 }

@@ -303,7 +303,7 @@ fn redact(mixed: &mut [[f64; 2]], from: u64, bleep: Bleep) {
     if start >= end || bleep.end <= bleep.start {
         return;
     }
-    let rate = f64::from(RATE);
+    let rate = RATE;
     let (first, last) = (bleep.start as f64 / rate, bleep.end as f64 / rate);
     let fade = BLEEP_FADE.min((last - first) / 3.0).max(0.001);
     for at in start..end {

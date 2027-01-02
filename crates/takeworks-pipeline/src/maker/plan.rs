@@ -749,6 +749,7 @@ JSON: keys are tool names, values are strings: the part of the request meant for
     }
 }
 
+#[expect(clippy::too_many_arguments, reason = "each argument is one part of the planning prompt")]
 fn plan_prompt(
     video: &Video,
     sources: &[Source],
