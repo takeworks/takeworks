@@ -52,6 +52,8 @@ pub enum Error {
     PackageRunning,
     #[error("No sources found")]
     NoSources,
+    #[error("The script came back without a title line. Try again")]
+    NoTitleLine,
     #[error("The script came back incomplete. Try again")]
     ShortNarration,
     #[error("The number of lines doesn't match the recording")]

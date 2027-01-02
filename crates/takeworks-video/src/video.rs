@@ -149,6 +149,8 @@ lenient! {
         pub saved: Option<String>,
         /// `auto`: goes on by itself. Otherwise it waits before it exports.
         pub mode: Mode,
+        /// Length the person asked for, in seconds. A silent video spreads the spare time over the pauses.
+        pub seconds: Option<f64>,
         /// Another program that asked for this video.
         pub outside: Option<String>,
         /// Counts every change of this file.

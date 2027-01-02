@@ -29,7 +29,7 @@ export const EXAMPLES = [$t`Why cats push things off tables`, $t`Why yawning is 
 export const StartPage = () => (useStore((s) => hasAgent(s.settings)) ? <IdeaStart /> : <HandStart />)
 
 function IdeaStart() {
-  const project_ = useStore((s) => s.openProject), d = useStore((s) => s.projectList.find((x) => x.id === s.openProject)), needsKey = useStore((s) => EN && !!s.settings && !hasEnglishVoice(s.settings)), missing = useStore((s) => !!s.settings && !s.settings.ready), [busy, setBusy] = useState(false), [converting, setConverting] = useState(false), [aspect, setAspect] = useState(() => (ASPECTS[localStorage.skAspect] ? localStorage.skAspect as string : "9x16")), pickedByHand = useRef(false), [skipStyle, setSkipStyle] = useState(false)
+  const project_ = useStore((s) => s.openProject), d = useStore((s) => s.projectList.find((x) => x.id === s.openProject)), needsKey = useStore((s) => EN && !!s.settings && !hasEnglishVoice(s.settings)), missing = useStore((s) => !!s.settings && !s.settings.ready), [busy, setBusy] = useState(false), [converting, setConverting] = useState(false), [aspect, setAspect] = useState(() => (ASPECTS[localStorage.skAspect] ? localStorage.skAspect as string : "9x16")), pickedByHand = useRef(false), [skipStyle, setSkipStyle] = useState(false), [exact, setExact] = useState(false), [seconds, setSeconds] = useState("")
   const changeAspect = (k: string) => { pickedByHand.current = true; localStorage.skAspect = k; setAspect(k) }
   const form = useRef<HTMLFormElement>(null), fileInput = useRef<HTMLInputElement>(null), hasIdeaRef = useRef(false)
   const openProject = useAttachments(START, (f) => void sendRecording(f), () => setPicking(true), { onVoice: (f) => void sendRecording(f), hasIdea: () => hasIdeaRef.current, keepsClips: true }), [picking, setPicking] = useState(false)
@@ -59,7 +59,8 @@ function IdeaStart() {
     if (!m.hasText && !clips.length) return m.about.current!.focus()
     if (busy || reading) return
     setBusy(true)
-    const options = { project: project_, skip_style: skipStyle, [pickedByHand.current ? "aspect" : "default_aspect"]: aspect }
+    const length = Number(seconds), target = seconds.trim() !== "" && Number.isFinite(length) && length >= 5 && length <= 600 ? { seconds: Math.round(length) } : {}
+    const options = { project: project_, skip_style: skipStyle, ...(exact ? { exact: true } : {}), ...target, [pickedByHand.current ? "aspect" : "default_aspect"]: aspect }
     try {
       const routed = await routeSkill(START, m.v.trim(), clips, options)
       if (routed === "blocked") { setBusy(false); return }
@@ -81,7 +82,7 @@ function IdeaStart() {
       return
     }
     // a manual choice beats typed text, and typed text beats the frame remembered from last time
-    try { const p = await call<Video>("create", { idea: m.v.trim(), mode: "together", project: project_, skip_style: skipStyle, documents: openProject.files.map(({ name, wording }) => ({ name, wording })), ...(openProject.music ? { music_code: openProject.music.code } : {}), [pickedByHand.current ? "aspect" : "default_aspect"]: aspect }); if (openProject.ds.length) await sendPictures(p.id, openProject.ds).catch((e: Error) => { notify(e.message); giveBack(p.id, { pictures: openProject.ds }) }); if (m.about.current) rememberSpot(m.about.current); m.setText(""); openProject.patch([]); openProject.setFiles([]); openProject.setMusic(null); open("v/" + p.id) } catch { setBusy(false) }
+    try { const p = await call<Video>("create", { idea: m.v.trim(), mode: "together", project: project_, skip_style: skipStyle, ...(exact ? { exact: true } : {}), ...target, documents: openProject.files.map(({ name, wording }) => ({ name, wording })), ...(openProject.music ? { music_code: openProject.music.code } : {}), [pickedByHand.current ? "aspect" : "default_aspect"]: aspect }); if (openProject.ds.length) await sendPictures(p.id, openProject.ds).catch((e: Error) => { notify(e.message); giveBack(p.id, { pictures: openProject.ds }) }); if (m.about.current) rememberSpot(m.about.current); m.setText(""); openProject.patch([]); openProject.setFiles([]); openProject.setMusic(null); open("v/" + p.id) } catch { setBusy(false) }
   }
   const sendRecording = async (f?: File) => {
     if (!f || converting) return
@@ -117,6 +118,10 @@ function IdeaStart() {
         {!missing && needsKey && <div className="missing"><i className="cd" /><span>{$t`English videos don’t have a voice yet.`}</span><button className="sub sm" onClick={() => go("settings")}>{$t`Add a voice`}</button></div>}
         {missing && <div className="missing"><i className="cd" /><span>{$t`This computer is missing a few things needed to make videos.`}</span><button className="sub sm" onClick={() => go("settings")}>{$t`See what to install`}</button></div>}
         <StyleChip d={d} skip={skipStyle} setSkip={setSkipStyle} />
+        <div className="styleRow_"><span className="styleChip_">
+          <button type="button" className="stChip" aria-pressed={exact} title={$t`Use my words exactly`} onClick={() => setExact(!exact)}><Icon n="text" />{$t`Use my words exactly`}{exact && <em>{$t`on`}</em>}</button>
+          <input className="sec_" type="number" inputMode="numeric" min={5} max={600} step={1} placeholder={$t`Seconds`} aria-label={$t`Target length in seconds`} title={$t`Target length in seconds, for a silent video`} value={seconds} onChange={(e) => setSeconds(e.target.value)} />
+        </span></div>
         <p className="note">{$t`The agent finds sources, writes the script, records the voice and builds the visuals. Already filmed it? Drop your clips and say what to do with them.`}</p>
         <div className="ex">{EXAMPLES.map((x) => <button className="sub sm" key={x} onClick={() => { m.setText((/^#\S.*? $/.test(m.v) && !m.hasText ? m.v : "") + x); m.about.current!.focus() }}>{x}</button>)}</div>
         <FillInEntry project={project_} />

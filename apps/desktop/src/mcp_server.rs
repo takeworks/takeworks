@@ -144,7 +144,9 @@ fn tools() -> Vec<Tool> {
                 "aspect_ratio": {"type": "string", "enum": Frame::ALL.map(Frame::ratio), "description": "Frame of the video. Default 9:16, or what the idea asks for."},
                 "find_sources": {"type": "boolean", "description": "Research the web first. Leave out to let TakeWorks decide."},
                 "voice": {"type": "boolean", "description": "false makes a video with text and music only. Default true."},
-                "start": {"type": "boolean", "description": "false creates the video without doing anything yet. Default true."}
+                "start": {"type": "boolean", "description": "false creates the video without doing anything yet. Default true."},
+                "script": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 400}, "maxItems": 80, "description": "Exact narration or on-screen lines, in order. Kept word for word instead of being written by an agent."},
+                "seconds": {"type": "number", "minimum": 5, "maximum": 600, "description": "Target length in seconds. For a silent video (voice=false) the spare time is spread over the pauses between lines."}
             }),
             &["idea"],
             false,
@@ -404,6 +406,16 @@ impl Server {
                 if d["find_sources"].is_boolean() || d["voice"].is_boolean() {
                     v["choices"] =
                         json!({"find_sources_tool": d["find_sources"] != false, "voice": d["voice"] != false});
+                }
+                if let Some(lines) = d["script"].as_array() {
+                    let lines: Vec<&str> =
+                        lines.iter().filter_map(Value::as_str).map(str::trim).filter(|line| !line.is_empty()).collect();
+                    if !lines.is_empty() {
+                        v["script"] = json!(lines);
+                    }
+                }
+                if let Some(seconds) = d["seconds"].as_f64().filter(|seconds| (5.0..=600.0).contains(seconds)) {
+                    v["seconds"] = json!(seconds);
                 }
                 Ok(self.summary(&self.api("create", Some(v)).await?))
             }

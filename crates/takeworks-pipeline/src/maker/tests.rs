@@ -17,6 +17,7 @@ mod at_once;
 mod follow;
 mod killed;
 mod late_footage;
+mod script_lines;
 mod skill;
 mod talk;
 

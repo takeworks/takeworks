@@ -52,6 +52,10 @@ pub struct NewVideo {
     pub recording: Option<PathBuf>,
     /// Code of a song the user attached as the music of this video.
     pub music: Option<String>,
+    /// Lines the person wrote that are used exactly as the narration or the words on screen, in order.
+    pub script: Option<Vec<String>>,
+    /// Length the person asked for, in seconds.
+    pub seconds: Option<f64>,
 }
 
 /// The program's file name for a recording.
@@ -111,6 +115,7 @@ impl Desk {
             first_templates: self.template_names(&templates)?,
             aspect: Some(frame.map_or("9x16", |frame| frame.code).to_owned()),
             recorded: is_recorded,
+            seconds: new.seconds,
             steps: Steps::new(if is_recorded { StepName::RECORDED } else { StepName::USUAL }),
             outside: new.outside,
             templates,
@@ -128,6 +133,15 @@ impl Desk {
         self.mention(&mut video, &text)?;
         if let Some(choices) = &new.choices {
             follow(&mut video, choices);
+        }
+        if let Some(lines) = &new.script {
+            let script: Vec<&str> =
+                lines.iter().map(String::as_str).map(str::trim).filter(|line| !line.is_empty()).collect();
+            if !script.is_empty() {
+                video.given_script = Some(script.join("\n"));
+                video.skip_sources = true;
+                video.tools_chosen = true;
+            }
         }
         Ok((video, !new.is_paused))
     }

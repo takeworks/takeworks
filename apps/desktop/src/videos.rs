@@ -332,10 +332,25 @@ fn one_line(text: &str, most: usize) -> String {
 async fn create(c: &Gateway, request: Request) -> Reply {
     let input = read_input(request).await?;
     let text = |name: &str| input[name].as_str().filter(|text| !text.is_empty()).map(str::to_owned);
+    let idea = one_line(input["idea"].as_str().unwrap_or_default(), MAX_IDEA);
+    let lines = |value: &Value| -> Option<Vec<String>> {
+        let lines: Vec<String> = value
+            .as_array()?
+            .iter()
+            .filter_map(Value::as_str)
+            .map(|line| one_line(line, 400))
+            .filter(|line| !line.is_empty())
+            .take(80)
+            .collect();
+        (!lines.is_empty()).then_some(lines)
+    };
+    // "use my words exactly": the words they typed are the script
+    let script =
+        lines(&input["script"]).or_else(|| (input["exact"] == true && !idea.is_empty()).then(|| vec![idea.clone()]));
     let music =
         text("music_code").or_else(|| input["music"]["code"].as_str().filter(|s| !s.is_empty()).map(str::to_owned));
     let new = NewVideo {
-        idea: one_line(input["idea"].as_str().unwrap_or_default(), MAX_IDEA),
+        idea,
         is_automatic: input["mode"] == "auto",
         project: text("project"),
         skip_style: input["skip_style"] == true,
@@ -347,6 +362,8 @@ async fn create(c: &Gateway, request: Request) -> Reply {
         is_paused: input["running"] == false,
         recording: None,
         music,
+        script,
+        seconds: input["seconds"].as_f64().filter(|seconds| (5.0..=600.0).contains(seconds)),
     };
     Ok(c.desk.create(new).await?.view())
 }

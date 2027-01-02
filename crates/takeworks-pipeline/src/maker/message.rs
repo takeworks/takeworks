@@ -9,7 +9,7 @@ use takeworks_page::{captions::CaptionStyle, looks::Look};
 use takeworks_prompts::{MentionScope, TemplatePart, describe_mentions, message_request};
 use takeworks_video::{Message, MusicChoice, Request, Score, StepName, StepState, Waiting};
 
-use super::{Maker, plan::is_mood, reset, talk::meaning, voice};
+use super::{Maker, plan::is_mood, reset, script::given_lines, talk::meaning, voice};
 use crate::{Result, outside::is_free, production::now};
 
 const BOTH: [TemplatePart; 2] = [TemplatePart::Story, TemplatePart::Look];
@@ -229,7 +229,11 @@ impl Maker {
             let request = self.request_of(&message, &[TemplatePart::Story]).await?
                 + &meaning(Some(&chosen), "edit_script")
                 + &extra;
-            self.change_script(&request, false).await?;
+            if let Some(lines) = given_lines(&text) {
+                self.use_lines(&lines).await?;
+            } else {
+                self.change_script(&request, false).await?;
+            }
         }
         if !changes_pictures {
             return Ok(());
